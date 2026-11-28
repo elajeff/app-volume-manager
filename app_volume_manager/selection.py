@@ -1,6 +1,5 @@
 """Decide what applying or removing a volume for the checked rows should change."""
 
-import threading
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -19,61 +18,33 @@ def target_key(row: ProcessRow) -> TargetKey:
 
 
 class TemporaryTargets:
-    """Volume targets that last only while the targeted process instance runs.
-
-    The Core Audio callback thread reads these while the UI thread changes them,
-    so every access takes the lock.
-    """
+    """Volume targets that last only while the targeted process instance runs."""
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._targets: dict[TargetKey, int] = {}
-        self._processes: dict[TargetKey, psutil.Process] = {}
+        self._entries: dict[TargetKey, tuple[int, psutil.Process]] = {}
 
     def add(self, key: TargetKey, target: int, process: psutil.Process) -> None:
-        with self._lock:
-            self._targets[key] = target
-            self._processes[key] = process
+        self._entries[key] = (target, process)
 
     def get(self, key: TargetKey) -> int | None:
-        with self._lock:
-            return self._targets.get(key)
+        entry = self._entries.get(key)
+        return entry[0] if entry is not None else None
 
     def __contains__(self, key: TargetKey) -> bool:
-        with self._lock:
-            return key in self._targets
+        return key in self._entries
 
     def discard(self, keys: Iterable[TargetKey]) -> None:
-        with self._lock:
-            for key in keys:
-                self._targets.pop(key, None)
-                self._processes.pop(key, None)
-
-    def _check(self) -> tuple[dict[TargetKey, int], list[tuple[TargetKey, psutil.Process | None]]]:
-        with self._lock:
-            entries = [(key, target, self._processes.get(key)) for key, target in self._targets.items()]
-        live: dict[TargetKey, int] = {}
-        dead = []
-        for key, target, process in entries:
-            if process is not None and process.is_running():
-                live[key] = target
-            else:
-                dead.append((key, process))
-        return live, dead
-
-    def live(self) -> dict[TargetKey, int]:
-        """Return the targets whose process is still the one that was selected."""
-        return self._check()[0]
+        for key in keys:
+            self._entries.pop(key, None)
 
     def prune(self) -> dict[TargetKey, int]:
         """Forget targets whose process has exited, and return the remaining ones."""
-        live, dead = self._check()
-        with self._lock:
-            for key, process in dead:
-                # Skip a key that was re-added for a different process meanwhile.
-                if self._processes.get(key) is process:
-                    self._targets.pop(key, None)
-                    self._processes.pop(key, None)
+        live = {}
+        for key, (target, process) in list(self._entries.items()):
+            if process.is_running():
+                live[key] = target
+            else:
+                del self._entries[key]
         return live
 
 

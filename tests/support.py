@@ -24,9 +24,6 @@ class FakeBackend:
     def invalidate_devices(self):
         self.invalidated += 1
 
-    def wrap_notified_session(self, *_args):
-        return None
-
     def shutdown(self):
         pass
 

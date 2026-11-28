@@ -19,14 +19,7 @@ class AudioSessionMonitor:
     DEVICE_REFRESH_SECONDS = 30
     RETRY_SECONDS = 5
 
-    def __init__(
-        self,
-        wrap_session: Callable,
-        on_session_created: Callable,
-        on_change: Callable[[str], None],
-    ) -> None:
-        self._wrap_session = wrap_session
-        self._on_session_created = on_session_created
+    def __init__(self, on_change: Callable[[str], None]) -> None:
         self._on_change = on_change
         self._stop_event = threading.Event()
         self._refresh_event = threading.Event()
@@ -37,8 +30,6 @@ class AudioSessionMonitor:
         self._ready = False
         self._last_error: str | None = None
         self._registrations: dict[str, tuple[object, object]] = {}
-        self._index_lock = threading.Lock()
-        self._callback_index = 0
 
     @property
     def is_ready(self) -> bool:
@@ -85,22 +76,6 @@ class AudioSessionMonitor:
         except Exception:
             # An external callback must never terminate the COM listener thread.
             log.exception("Audio change notification failed")
-
-    def _new_session(self, raw_session, endpoint_id: str, device_name: str) -> None:
-        try:
-            with self._index_lock:
-                index = self._callback_index
-                self._callback_index += 1
-            session = self._wrap_session(raw_session, endpoint_id, device_name, index)
-            if session is not None:
-                # The COM session interface stays on its callback thread, so the
-                # target volume can be applied before the GUI refreshes its list.
-                self._on_session_created(session)
-        except Exception:
-            # The UI thread is still prompted to rescan and retry if possible.
-            log.exception("Could not apply the saved volume to a new audio session")
-        finally:
-            self._session_changed()
 
     def _device_changed(self) -> None:
         self._devices_changed.set()
@@ -166,9 +141,7 @@ class AudioSessionMonitor:
             try:
                 if device_id not in self._registrations:
                     manager = device.AudioSessionManager
-                    callback = callback_type(
-                        lambda session, eid=device_id, dname=name: self._new_session(session, eid, dname)
-                    )
+                    callback = callback_type()
                     manager.RegisterSessionNotification(callback)
                     self._registrations[device_id] = (manager, callback)
                     changed = True
@@ -233,15 +206,11 @@ class AudioSessionMonitor:
             from pycaw.constants import DEVICE_STATE, EDataFlow
             from pycaw.pycaw import AudioUtilities
 
-            class SessionCreatedCallback(AudioSessionNotification):
-                def __init__(self, handler):
-                    super().__init__()
-                    self._handler = handler
-
-                def on_session_created(self, new_session):
-                    self._handler(new_session)
-
             monitor = self
+
+            class SessionCreatedCallback(AudioSessionNotification):
+                def on_session_created(self, _new_session):
+                    monitor._session_changed()
 
             class DeviceCallback(MMNotificationClient):
                 def on_device_added(self, device_id):

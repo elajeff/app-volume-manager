@@ -3,6 +3,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
+from app_volume_manager.audio_monitor import SESSIONS_CHANGED
 from app_volume_manager.rules import AppRule
 from app_volume_manager.settings import SettingsError
 from app_volume_manager.volume_service import AudioSession
@@ -63,7 +64,6 @@ class RuleActionTests(unittest.TestCase):
         session.current_volume = 100
         app.refresh_list()
         self.assertEqual(calls, [20])
-        self.assertEqual(app.temporary.live(), {})
         self.assertNotIn(KEY, app.temporary)
 
     def test_temporary_selection_records_process_identity(self):
@@ -75,7 +75,8 @@ class RuleActionTests(unittest.TestCase):
             app.apply_to_selected()
         self.assertEqual(app.temporary.get(KEY), 20)
         process.is_running = lambda: False
-        self.assertEqual(app.temporary.live(), {})
+        app.refresh_list()
+        self.assertNotIn(KEY, app.temporary)
         self.assertEqual(app.store.saved, [])
 
     def test_reused_pid_does_not_receive_the_checked_process_volume(self):
@@ -148,6 +149,27 @@ class RuleActionTests(unittest.TestCase):
             app.remove_selected()
 
         self.assertEqual(app.store.saved[-1], [profile])
+
+    def test_queued_new_session_uses_rules_after_removal(self):
+        callbacks = {}
+
+        def monitor_factory(**kwargs):
+            callbacks.update(kwargs)
+            return Mock(healthy=True)
+
+        writes = []
+        rule = AppRule("Discord.exe", 20)
+        app = open_window(self, sessions=[discord(volume=20)], rules=[rule], monitor_factory=monitor_factory)
+        check_the_only_row(app)
+        app.backend.sessions = [discord(writes.append)]
+        callbacks["on_change"](SESSIONS_CHANGED)
+        with patch(f"{MESSAGEBOX}.askyesno", return_value=True):
+            app.remove_selected()
+
+        app._process_audio_events()
+
+        self.assertEqual(app.store.saved[-1], [])
+        self.assertEqual(writes, [])
 
 
 if __name__ == "__main__":

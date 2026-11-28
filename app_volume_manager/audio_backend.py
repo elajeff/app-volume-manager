@@ -1,6 +1,5 @@
 """Enumerate Windows playback audio sessions and expose safe volume callbacks."""
 
-import logging
 import sys
 import warnings
 from pathlib import PureWindowsPath
@@ -9,8 +8,6 @@ import psutil
 
 from app_volume_manager.process_identity import identify_process_role
 from app_volume_manager.volume_service import AudioSession
-
-log = logging.getLogger(__name__)
 
 
 class AudioBackendError(RuntimeError):
@@ -124,30 +121,6 @@ class WindowsAudioBackend:
             # A command line that couldn't be read yet (a process still starting) is retried.
             self._identities[process_id] = (started, executable, signature, role)
         return process_id, started, executable, signature, role
-
-    def wrap_notified_session(self, raw_session, endpoint_id: str, device_name: str, index: int):
-        """Wrap a session delivered by Core Audio's session-created callback.
-
-        This runs on the COM callback thread so the session interface is not
-        handed across apartments before its saved volume rule is applied.
-        """
-        try:
-            from pycaw.pycaw import AudioSession as PycawAudioSession
-            from pycaw.pycaw import IAudioSessionControl2
-
-            # Pycaw's notification class already wraps OnSessionCreated's COM
-            # argument. Enumeration callers may still supply the raw interface.
-            if isinstance(raw_session, PycawAudioSession):
-                session = raw_session
-            else:
-                control2 = raw_session.QueryInterface(IAudioSessionControl2)
-                session = PycawAudioSession(control2)
-            return self._wrap_session(session, endpoint_id, device_name, index)
-        except Exception:
-            # The regular enumeration path will retry if this transient session
-            # cannot be wrapped directly.
-            log.debug("Could not wrap a notified audio session", exc_info=True)
-            return None
 
     def _wrap_session(self, session, endpoint_id: str, device_name: str, index: int):
         process_details = self._read_process(session)
