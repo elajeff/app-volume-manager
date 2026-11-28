@@ -493,7 +493,7 @@ class VolumeManagerApp:
 
         plan = plan_apply(selected, self._all_row_info, self.rules, target, confirm_profile)
         try:
-            processes = identify_processes(plan.temporary_keys)
+            processes = identify_processes(plan.temporary_starts)
         except psutil.Error as exc:
             messagebox.showerror(
                 APP_NAME,
@@ -502,7 +502,7 @@ class VolumeManagerApp:
             return
 
         persistent_count = plan.persistent_count
-        temporary_count = len(plan.temporary_keys)
+        temporary_count = len(processes)
         if persistent_count:
             try:
                 self.store.save_rules(plan.rules)

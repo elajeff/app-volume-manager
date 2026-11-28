@@ -17,6 +17,7 @@ class AudioSession:
     process_role: str = "Unknown role"
     session_name: str = ""
     device_name: str = ""
+    process_started_at: float | None = None
 
     def __post_init__(self) -> None:
         self.executable = normalize_executable_name(self.executable)

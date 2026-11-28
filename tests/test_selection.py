@@ -9,7 +9,7 @@ from app_volume_manager.selection import TemporaryTargets, plan_apply, plan_remo
 def live_row(pid, executable="Discord.exe", signature="discord.exe|main", rule=None, volumes=(100,)):
     return ProcessRow(
         f"process:{executable.casefold()}:{pid}", executable, pid, 1, volumes, rule, True,
-        process_signature=signature, process_role="Main process",
+        process_signature=signature, process_role="Main process", process_started_at=1.0,
     )
 
 
@@ -24,7 +24,7 @@ class PlanApplyTests(unittest.TestCase):
         plan = plan_apply([row], by_id(row), [rule], 25, Mock())
         self.assertEqual(plan.rules, [AppRule("Discord.exe", 25, False, "discord.exe|main", "Main")])
         self.assertEqual(plan.persistent_count, 1)
-        self.assertEqual(plan.temporary_keys, ())
+        self.assertEqual(plan.temporary_starts, {})
 
     def test_checking_every_matching_process_saves_the_profile_without_asking(self):
         rows = [live_row(1), live_row(2)]
@@ -33,7 +33,7 @@ class PlanApplyTests(unittest.TestCase):
         confirm.assert_not_called()
         self.assertEqual(plan.persistent_count, 1)
         self.assertEqual([rule.volume for rule in plan.rules], [40])
-        self.assertEqual(plan.temporary_keys, ())
+        self.assertEqual(plan.temporary_starts, {})
 
     def test_checking_some_matching_processes_asks_and_follows_the_answer(self):
         first, second = live_row(1), live_row(2)
@@ -43,14 +43,14 @@ class PlanApplyTests(unittest.TestCase):
                 plan = plan_apply([first], by_id(first, second), [], 40, confirm)
                 confirm.assert_called_once_with(first, 2)
                 self.assertEqual(plan.persistent_count, int(save))
-                self.assertEqual(plan.temporary_keys, () if save else ((1, "discord.exe"),))
+                self.assertEqual(plan.temporary_starts, {} if save else {(1, "discord.exe"): 1.0})
 
     def test_process_without_a_signature_is_only_targeted_temporarily(self):
         row = live_row(7, signature=None)
         plan = plan_apply([row, row], by_id(row), [], 10, Mock())
         self.assertEqual(plan.rules, [])
         self.assertEqual(plan.persistent_count, 0)
-        self.assertEqual(plan.temporary_keys, ((7, "discord.exe"),))
+        self.assertEqual(plan.temporary_starts, {(7, "discord.exe"): 1.0})
 
     def test_only_saved_profiles_supersede_temporary_targets(self):
         rule = AppRule("Discord.exe", 50, process_signature="discord.exe|main")

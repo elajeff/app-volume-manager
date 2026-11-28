@@ -12,12 +12,15 @@ MESSAGEBOX = "app_volume_manager.ui.main_window.messagebox"
 KEY = (123, "discord.exe")
 
 
-def discord(set_volume=lambda _value: None, volume=100):
-    return AudioSession("Discord.exe", "new-device", set_volume, process_id=123, current_volume=volume)
+def discord(set_volume=lambda _value: None, volume=100, started=1.0):
+    return AudioSession(
+        "Discord.exe", "new-device", set_volume, process_id=123, current_volume=volume,
+        process_started_at=started,
+    )
 
 
-def running_process():
-    return Mock(is_running=lambda: True)
+def running_process(started=1.0):
+    return Mock(is_running=lambda: True, create_time=lambda: started)
 
 
 def check_the_only_row(app):
@@ -74,6 +77,19 @@ class RuleActionTests(unittest.TestCase):
         process.is_running = lambda: False
         self.assertEqual(app.temporary.live(), {})
         self.assertEqual(app.store.saved, [])
+
+    def test_reused_pid_does_not_receive_the_checked_process_volume(self):
+        app = open_window(self, sessions=[discord()])
+        check_the_only_row(app)
+        writes = []
+        app.backend.sessions = [discord(writes.append, started=2.0)]
+        with patch("app_volume_manager.selection.psutil.Process", return_value=running_process(2.0)), \
+             patch(f"{MESSAGEBOX}.showerror") as error:
+            app.apply_to_selected()
+        error.assert_called_once()
+        self.assertEqual(writes, [])
+        app.refresh_list()
+        self.assertFalse(app.checked_rows)
 
     def remove_selected(self, saved, confirmed):
         rule = AppRule("Discord.exe", 70) if saved else None

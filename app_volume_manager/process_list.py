@@ -21,6 +21,7 @@ class ProcessRow:
     process_signature: str | None = None
     process_role: str = "Unknown role"
     session_details: tuple[str, ...] = ()
+    process_started_at: float | None = None
 
 
 def build_process_rows(
@@ -34,21 +35,19 @@ def build_process_rows(
     rule_list = list(rules)
     app_rules, process_rules = split_rules(rule_list)
 
-    groups: dict[tuple[str, int | None, str], list[AudioSession]] = {}
-    display_names: dict[tuple[str, int | None, str], str] = {}
+    groups: dict[tuple[str, int | None, float | None, str], list[AudioSession]] = {}
     for session in sessions:
         executable_key = session.executable.casefold()
         process_id = session.process_id
         fallback = "" if process_id is not None else session.session_id
-        key = (executable_key, process_id, fallback)
+        key = (executable_key, process_id, session.process_started_at, fallback)
         groups.setdefault(key, []).append(session)
-        display_names.setdefault(key, session.executable)
 
     rows: list[ProcessRow] = []
     active_executables: set[str] = set()
     active_signatures: set[str] = set()
-    for (executable_key, process_id, fallback), grouped in groups.items():
-        executable = display_names[(executable_key, process_id, fallback)]
+    for (executable_key, process_id, started, fallback), grouped in groups.items():
+        executable = grouped[0].executable
         active_executables.add(executable_key)
         signatures = {item.process_signature for item in grouped if item.process_signature}
         signature = next(iter(signatures)) if len(signatures) == 1 else None
@@ -68,6 +67,8 @@ def build_process_rows(
             if item.session_name or item.device_name
         })
         identity = str(process_id) if process_id is not None else fallback
+        if started is not None:
+            identity = f"{identity}:{started}"
         rows.append(
             ProcessRow(
                 row_id=f"process:{executable_key}:{identity}",
@@ -80,6 +81,7 @@ def build_process_rows(
                 process_signature=signature,
                 process_role=role,
                 session_details=tuple(details),
+                process_started_at=started,
             )
         )
 
