@@ -5,6 +5,8 @@ import tkinter as tk
 from collections.abc import Callable
 from tkinter import messagebox, ttk
 
+from PIL import Image, ImageChops, ImageTk
+
 from app_volume_manager.color_utils import (
     hex_to_rgb,
     hsv_to_hex,
@@ -102,7 +104,11 @@ class SliderColorDialog:
         )
         self.swatch.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
-        self.palette_photo = tk.PhotoImage(master=self.dialog, width=self.PALETTE_WIDTH, height=self.PALETTE_HEIGHT)
+        palette_size = (self.PALETTE_WIDTH, self.PALETTE_HEIGHT)
+        shade_steps = bytes(round(255 * (1 - y / (self.PALETTE_HEIGHT - 1))) for y in range(self.PALETTE_HEIGHT))
+        shade_column = Image.frombytes("L", (1, self.PALETTE_HEIGHT), shade_steps)
+        self.palette_shading = shade_column.resize(palette_size, Image.Resampling.NEAREST).convert("RGB")
+        self.palette_photo = ImageTk.PhotoImage("RGB", size=palette_size, master=self.dialog)
         self.hue_photo = tk.PhotoImage(master=self.dialog, width=self.HUE_WIDTH, height=self.PALETTE_HEIGHT)
         self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
         self.hue_canvas.create_image(0, 0, image=self.hue_photo, anchor="nw")
@@ -150,18 +156,16 @@ class SliderColorDialog:
         entry.bind("<FocusOut>", on_edit)
 
     def draw_palette(self, hue: float) -> None:
-        # This runs on every hue change, so it skips hsv_to_hex()'s validation
-        # and hands Tk the whole image in one call.
-        hsv_to_rgb = colorsys.hsv_to_rgb
-        rows = []
-        for y in range(self.PALETTE_HEIGHT):
-            value = 1.0 - y / (self.PALETTE_HEIGHT - 1)
-            cells = []
-            for saturation in self.saturations:
-                red, green, blue = hsv_to_rgb(hue, saturation, value)
-                cells.append(f"#{round(red * 255):02X}{round(green * 255):02X}{round(blue * 255):02X}")
-            rows.append("{" + " ".join(cells) + "}")
-        self.palette_photo.put(" ".join(rows))
+        # Saturation varies across the top row. Multiply by the same vertical
+        # brightness gradient for every hue.
+        colors = bytes(
+            round(channel * 255)
+            for saturation in self.saturations
+            for channel in colorsys.hsv_to_rgb(hue, saturation, 1)
+        )
+        strip = Image.frombytes("RGB", (self.PALETTE_WIDTH, 1), colors)
+        palette = strip.resize(self.palette_shading.size, Image.Resampling.NEAREST)
+        self.palette_photo.paste(ImageChops.multiply(palette, self.palette_shading))
         self.rendered_hue = hue
 
     def draw_hue_strip(self) -> None:
@@ -236,8 +240,6 @@ class SliderColorDialog:
 
     def set_palette_point(self, event) -> None:
         """Update the preview to the saturation/value point under the pointer."""
-        if abs(self.hsv[0] - self.rendered_hue) > 0.0001:
-            self.draw_palette(self.hsv[0])
         x = max(0, min(self.PALETTE_WIDTH - 1, event.x))
         y = max(0, min(self.PALETTE_HEIGHT - 1, event.y))
         self.hsv[1] = x / (self.PALETTE_WIDTH - 1)

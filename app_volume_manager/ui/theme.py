@@ -7,13 +7,13 @@ PALETTES = {
     "light": {
         "background": "#f3f5f8", "panel": "#ffffff", "text": "#202938",
         "muted": "#5d6878", "field": "#ffffff", "border": "#d4dce7",
-        "selected": "#d8e8ff", "heading": "#e8edf4", "accent": "#356cc4",
+        "selected": "#d8e8ff", "heading": "#e8edf4",
         "trough": "#d9e0e9",
     },
     "dark": {
         "background": "#171a21", "panel": "#222733", "text": "#e8edf5",
         "muted": "#b1bbcb", "field": "#1c212b", "border": "#3b4555",
-        "selected": "#344c70", "heading": "#2b3240", "accent": "#8ab4f8",
+        "selected": "#344c70", "heading": "#2b3240",
         "trough": "#3b4555",
     },
 }

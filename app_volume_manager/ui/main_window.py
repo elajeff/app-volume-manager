@@ -185,20 +185,16 @@ class VolumeManagerApp:
         """Apply a small, consistent light or dark palette to the Tk UI."""
         self.theme = theme if theme in PALETTES else "light"
         self.style, self.colors = apply_base_theme(self.root, self.theme)
-        self._configure_volume_slider_style()
-        self._configure_scrollbar_styles()
+        self._update_slider_styles()
 
-    def _configure_scrollbar_styles(self) -> None:
-        configure_scrollbars(self.style, self.colors, self.slider_thumb_color)
-
-    def _configure_volume_slider_style(self) -> None:
+    def _update_slider_styles(self) -> None:
         configure_volume_slider(self.style, self.colors, self.slider_thumb_color)
+        configure_scrollbars(self.style, self.colors, self.slider_thumb_color)
 
     def _set_slider_thumb_color(self, color: str) -> None:
         """Update the visible slider; persistence is handled separately."""
         self.slider_thumb_color = normalize_hex_color(color)
-        self._configure_volume_slider_style()
-        self._configure_scrollbar_styles()
+        self._update_slider_styles()
 
     def change_theme(self, _event=None) -> None:
         requested = self.theme_var.get().casefold()
