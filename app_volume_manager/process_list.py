@@ -44,16 +44,14 @@ def build_process_rows(
         groups.setdefault(key, []).append(session)
 
     rows: list[ProcessRow] = []
-    active_executables: set[str] = set()
-    active_signatures: set[str] = set()
+    displayed_rules: set[str] = set()
     for (executable_key, process_id, started, fallback), grouped in groups.items():
         executable = grouped[0].executable
-        active_executables.add(executable_key)
         signatures = {item.process_signature for item in grouped if item.process_signature}
         signature = next(iter(signatures)) if len(signatures) == 1 else None
-        if signature:
-            active_signatures.add(signature)
         rule = resolve_rule(executable, signature, app_rules, process_rules)
+        if rule is not None:
+            displayed_rules.add(rule.key)
         volumes = tuple(sorted({
             int(item.current_volume)
             for item in grouped
@@ -86,34 +84,21 @@ def build_process_rows(
         )
 
     for rule in rule_list:
-        if rule.is_process_specific:
-            if rule.process_signature in active_signatures:
-                continue
-            rows.append(
-                ProcessRow(
-                    row_id=f"rule:{rule.key}",
-                    executable=rule.executable,
-                    process_id=None,
-                    session_count=0,
-                    current_volumes=(),
-                    rule=rule,
-                    active=False,
-                    process_signature=rule.process_signature,
-                    process_role=rule.process_role or "Saved process role",
-                )
+        if rule.key in displayed_rules:
+            continue
+        rows.append(
+            ProcessRow(
+                row_id=f"rule:{rule.key}",
+                executable=rule.executable,
+                process_id=None,
+                session_count=0,
+                current_volumes=(),
+                rule=rule,
+                active=False,
+                process_signature=rule.process_signature,
+                process_role=rule.process_role or "",
             )
-        elif rule.executable.casefold() not in active_executables:
-            rows.append(
-                ProcessRow(
-                    row_id=f"rule:{rule.key}",
-                    executable=rule.executable,
-                    process_id=None,
-                    session_count=0,
-                    current_volumes=(),
-                    rule=rule,
-                    active=False,
-                )
-            )
+        )
 
     return sorted(
         rows,
@@ -168,7 +153,7 @@ def row_values(row: ProcessRow, checked: bool, temporary_target: int | None) -> 
         elif row.rule and row.rule.is_process_specific:
             status = "Waiting for matching profile"
         else:
-            status = "Waiting for app audio"
+            status = "Saved app rule"
         process_id = "—"
         session_count = "0"
     else:
