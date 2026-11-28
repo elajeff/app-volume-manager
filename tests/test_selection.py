@@ -111,7 +111,7 @@ class RowTextTests(unittest.TestCase):
         self.assertEqual(row_values(row, False, 20)[6:], ("20%", "Temporary process target"))
         waiting = ProcessRow("rule:x", "Discord.exe", None, 0, (), AppRule("Discord.exe", 70), False)
         self.assertEqual(row_values(waiting, False, None)[2:4], ("—", "0"))
-        self.assertEqual(row_values(waiting, False, None)[7], "Waiting for app audio")
+        self.assertEqual(row_values(waiting, False, None)[7], "Saved app rule")
 
 
 if __name__ == "__main__":

@@ -137,6 +137,18 @@ class RuleActionTests(unittest.TestCase):
         self.assertEqual(app.rules, [rule])
         self.assertEqual(app.temporary.get(KEY), 20)
 
+    def test_app_rule_can_be_removed_while_a_profile_overrides_it(self):
+        session = discord()
+        profile = AppRule("Discord.exe", 15, process_signature="discord.exe|main")
+        session.process_signature = profile.process_signature
+        app = open_window(self, sessions=[session], rules=[AppRule("Discord.exe", 70), profile])
+        click_row(app, "rule:discord.exe")
+
+        with patch(f"{MESSAGEBOX}.askyesno", return_value=True):
+            app.remove_selected()
+
+        self.assertEqual(app.store.saved[-1], [profile])
+
 
 if __name__ == "__main__":
     unittest.main()
