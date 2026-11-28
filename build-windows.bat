@@ -41,7 +41,7 @@ if not exist "dist\App Volume Manager\App Volume Manager.exe" (
     goto :failed
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command "if (Test-Path 'dist\app volume manager.zip') { Remove-Item 'dist\app volume manager.zip' -Force }; Compress-Archive -Path 'dist\App Volume Manager' -DestinationPath 'dist\app volume manager.zip' -CompressionLevel Optimal"
+".venv-build\Scripts\python.exe" -c "from pathlib import Path; from shutil import make_archive; archive = Path(make_archive('dist/app volume manager.build', 'zip', 'dist', 'App Volume Manager')); archive.replace('dist/app volume manager.zip')"
 if errorlevel 1 goto :failed
 
 echo.
@@ -49,11 +49,11 @@ echo BUILD SUCCEEDED
 echo Executable: dist\App Volume Manager\App Volume Manager.exe
 echo Package:    dist\app volume manager.zip
 echo Copy the entire App Volume Manager folder when distributing manually.
-goto :done
+pause
+exit /b 0
 
 :failed
 echo.
 echo BUILD FAILED. Review the error output above.
-:done
-echo.
 pause
+exit /b 1
