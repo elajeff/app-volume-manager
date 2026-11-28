@@ -515,11 +515,13 @@ class VolumeManagerApp:
         for key, process in processes.items():
             self.temporary.add(key, target, process)
 
-        if persistent_count or temporary_count:
-            self._scan_sessions(force=True)
+        if not self._scan_sessions():
+            if persistent_count:
+                self.status_var.set(f"Saved {persistent_count} rule(s). {self.status_var.get()}")
+            return
         if persistent_count and temporary_count:
             self.status_var.set(
-                f"Saved {persistent_count} rule(s); applied temporarily to "
+                f"Saved {persistent_count} rule(s); set temporary volumes for "
                 f"{temporary_count} selected process instance(s) that can't be matched safely after restart."
             )
         elif persistent_count:
@@ -529,11 +531,9 @@ class VolumeManagerApp:
             )
         elif temporary_count:
             self.status_var.set(
-                f"Applied {target}% to {temporary_count} checked process instance(s) for this run only. "
+                f"Set a temporary target of {target}% for {temporary_count} checked process instance(s). "
                 "Use Add rule for app for a persistent rule when a process profile can't be identified."
             )
-        self._refresh_table()
-
     def remove_selected(self) -> None:
         selected = self._selected_rows()
         if not selected:
@@ -581,8 +581,10 @@ class VolumeManagerApp:
         new_rules.sort(key=lambda existing: existing.executable.casefold())
         self.store.save_rules(new_rules)
         self.rules = new_rules
-        self._scan_sessions(force=True)
-        self.status_var.set(f"Saved {rule.executable}; waiting for its audio session if it isn't active.")
+        if self._scan_sessions():
+            self.status_var.set(f"Saved {rule.executable}.")
+        else:
+            self.status_var.set(f"Saved {rule.executable}. {self.status_var.get()}")
 
     def _update_startup_status(self) -> None:
         self.startup_status_var.set(
@@ -699,9 +701,9 @@ class VolumeManagerApp:
 
     def _scan_sessions(
         self, force: bool = False, update_table: bool | None = None
-    ) -> None:
+    ) -> bool:
         if self._closing:
-            return
+            return False
         if update_table is None:
             update_table = self.window_visible
         if not self.audio_ready:
@@ -712,7 +714,8 @@ class VolumeManagerApp:
                 self.status_var.set(f"Audio monitoring unavailable; retrying: {exc}")
                 if update_table:
                     self._refresh_table()
-                return
+                return False
+        succeeded = False
         try:
             self.last_sessions = self.backend.get_sessions()
             result = self.engine.scan(
@@ -747,10 +750,12 @@ class VolumeManagerApp:
                     f"Found {process_count} process(es) with audio; {len(warnings)} device warning(s). "
                     "Some non-default outputs may be missing."
                 )
+            succeeded = not result.errors and not warnings
         except Exception as exc:
             self.status_var.set(f"Audio scan failed; will retry: {exc}")
         if update_table:
             self._refresh_table()
+        return succeeded
 
     def _row_values(self, row: ProcessRow) -> tuple[str, ...]:
         temporary_target = self.temporary.get(target_key(row)) if row.active and row.process_id is not None else None
