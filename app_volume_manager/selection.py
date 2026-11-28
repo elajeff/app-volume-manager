@@ -77,13 +77,16 @@ class TemporaryTargets:
         return live
 
 
-def identify_processes(keys: Iterable[TargetKey]) -> dict[TargetKey, psutil.Process]:
-    """Look up each process, raising psutil.Error if one has already exited."""
+def identify_processes(start_times: Mapping[TargetKey, float | None]) -> dict[TargetKey, psutil.Process]:
+    """Check that each selected process still matches the displayed instance."""
     processes = {}
-    for key in keys:
-        process = psutil.Process(key[0])
-        if not process.is_running():
-            raise psutil.NoSuchProcess(key[0])
+    for key, started in start_times.items():
+        pid, _ = key
+        if started is None:
+            raise psutil.AccessDenied(pid)
+        process = psutil.Process(pid)
+        if process.create_time() != started or not process.is_running():
+            raise psutil.NoSuchProcess(pid)
         processes[key] = process
     return processes
 
@@ -92,7 +95,7 @@ def identify_processes(keys: Iterable[TargetKey]) -> dict[TargetKey, psutil.Proc
 class ApplyPlan:
     rules: list[AppRule]
     persistent_count: int
-    temporary_keys: tuple[TargetKey, ...]
+    temporary_starts: dict[TargetKey, float | None]
     superseded_keys: frozenset[TargetKey]
 
 
@@ -162,15 +165,14 @@ def plan_apply(
         else:
             temporary_rows.extend(candidate for candidate in active_rows if candidate.process_signature == signature)
 
-    # A selected set can hold the same process twice when devices overlap.
-    temporary_keys = tuple(dict.fromkeys(target_key(row) for row in temporary_rows))
+    temporary_starts = {target_key(row): row.process_started_at for row in temporary_rows}
 
     superseded = frozenset(
         target_key(row) for row in all_rows.values()
         if row.process_id is not None and row.process_signature in saved_signatures
     )
     new_rules = sorted(updated.values(), key=lambda rule: (rule.executable.casefold(), rule.key))
-    return ApplyPlan(new_rules, persistent_count, temporary_keys, superseded)
+    return ApplyPlan(new_rules, persistent_count, temporary_starts, superseded)
 
 
 @dataclass(frozen=True)

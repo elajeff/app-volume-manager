@@ -55,7 +55,7 @@ class WindowsAudioBackend:
         self._devices = None
 
     def _read_process(self, session):
-        """Return PID, process object, and process name without dropping sessions needlessly."""
+        """Read the PID, start time, and rule identity for one session."""
         process_id = None
         try:
             process_id = int(session.ProcessId)
@@ -91,7 +91,7 @@ class WindowsAudioBackend:
                 pass
         cached = self._identities.get(process_id)
         if started is not None and cached is not None and cached[0] == started:
-            return (process_id, *cached[1:])
+            return (process_id, *cached)
 
         executable = ""
         executable_path = ""
@@ -123,7 +123,7 @@ class WindowsAudioBackend:
         if started is not None and command_line:
             # A command line that couldn't be read yet (a process still starting) is retried.
             self._identities[process_id] = (started, executable, signature, role)
-        return process_id, executable, signature, role
+        return process_id, started, executable, signature, role
 
     def wrap_notified_session(self, raw_session, endpoint_id: str, device_name: str, index: int):
         """Wrap a session delivered by Core Audio's session-created callback.
@@ -153,7 +153,7 @@ class WindowsAudioBackend:
         process_details = self._read_process(session)
         if process_details is None:
             return None
-        process_id, executable, signature, role = process_details
+        process_id, started, executable, signature, role = process_details
 
         try:
             instance_identifier = str(session.InstanceIdentifier or "")
@@ -190,6 +190,7 @@ class WindowsAudioBackend:
             process_role=role,
             session_name=session_name,
             device_name=device_name,
+            process_started_at=started,
         )
 
     def get_sessions(self) -> list[AudioSession]:
