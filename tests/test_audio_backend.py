@@ -3,6 +3,8 @@ import types
 import unittest
 from unittest.mock import patch
 
+import psutil
+
 from app_volume_manager.audio_backend import WindowsAudioBackend
 
 
@@ -190,16 +192,18 @@ class AudioBackendTests(unittest.TestCase):
 
     def test_unreadable_command_lines_are_retried_and_closed_processes_forgotten(self):
         session = _Session(pid=555)
-        session.Process.cmdline_error = PermissionError("starting up")
+        session.Process.cmdline_error = psutil.AccessDenied(555)
         backend = WindowsAudioBackend()
         self.sweep(backend, [session])
         self.sweep(backend, [session])
         self.assertEqual(session.Process.cmdline_reads, 2)
         session.Process.cmdline_error = None
         self.sweep(backend, [session])
-        self.assertIn(555, backend._identities)
+        self.sweep(backend, [session])
+        self.assertEqual(session.Process.cmdline_reads, 3)
         self.sweep(backend, [])
-        self.assertEqual(backend._identities, {})
+        self.sweep(backend, [session])
+        self.assertEqual(session.Process.cmdline_reads, 4)
 
 
 if __name__ == "__main__":
