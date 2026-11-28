@@ -35,10 +35,8 @@ class RuleActionTests(unittest.TestCase):
         )
         app = open_window(self, sessions=[session, other], rules=[rule])
         app.temporary.add(KEY, 20, running_process())
-        app._scan_sessions()
-        app.checked_rows.add(next(
-            row.row_id for row in app._all_row_info.values() if row.executable == "Spotify.exe"
-        ))
+        app.refresh_list()
+        click_row(app, "process:spotify.exe:456")
         app.target_volume_var.set(40)
 
         app.apply_to_selected()
