@@ -97,7 +97,9 @@ class NotificationLifecycleTests(unittest.TestCase):
             GetAllDevices=get_all_devices,
         )
         modules = {
-            "comtypes": SimpleNamespace(CoInitializeEx=Mock(), CoUninitialize=Mock(), COINIT_MULTITHREADED=0),
+            "comtypes": SimpleNamespace(
+                CoInitializeEx=Mock(), CoUninitialize=Mock(), COINIT_MULTITHREADED=0, COMError=OSError,
+            ),
             "pycaw": SimpleNamespace(),
             "pycaw.callbacks": SimpleNamespace(
                 AudioSessionEvents=object, AudioSessionNotification=object, MMNotificationClient=object,
@@ -162,6 +164,26 @@ class NotificationLifecycleTests(unittest.TestCase):
                 _monitor, device_queries = self.run_monitor(devices, Mock(), changed, Mock(), on_wait)
                 self.assertEqual(len(device_queries), expected_queries)
                 self.assertIn(SESSIONS_CHANGED, [call.args[0] for call in changed.call_args_list])
+
+    def test_session_disappearing_during_scan_does_not_unregister_its_output(self):
+        working = _Session("working")
+        ended = Mock()
+        ended.QueryInterface.side_effect = OSError("session disappeared")
+        manager = _Manager(working)
+        manager.GetSessionEnumerator = lambda: SimpleNamespace(
+            GetCount=lambda: 2, GetSession=lambda index: (working, ended)[index],
+        )
+        devices = [SimpleNamespace(id="speakers", AudioSessionManager=manager)]
+
+        def on_wait(_call, monitor):
+            self.assertTrue(monitor.is_ready)
+            self.assertFalse(manager.unregistered)
+            self.assertIsNotNone(working.callback)
+            self.assertIn("session disappeared", monitor.last_error)
+            return True
+
+        self.run_monitor(devices, Mock(), Mock(), Mock(), on_wait)
+        self.assertTrue(manager.unregistered)
 
 
 if __name__ == "__main__":

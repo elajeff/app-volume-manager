@@ -36,7 +36,7 @@ class AudioSessionMonitor:
         self._status_lock = threading.Lock()
         self._ready = False
         self._last_error: str | None = None
-        self._registrations: dict[str, tuple[object, object, str]] = {}
+        self._registrations: dict[str, tuple[object, object]] = {}
         self._index_lock = threading.Lock()
         self._callback_index = 0
 
@@ -111,11 +111,7 @@ class AudioSessionMonitor:
         self._refresh_event.set()
         self._signal_change(SESSIONS_CHANGED)
 
-    def _watch_session(self, session, endpoint_id: str, callback_type) -> None:
-        key = (endpoint_id, str(session.InstanceIdentifier))
-        if session.State == 2:
-            self._unwatch_session(key)
-            return
+    def _watch_session(self, session, key: tuple[str, str], callback_type) -> None:
         if key in self._session_registrations:
             return
         monitor = self
@@ -146,20 +142,23 @@ class AudioSessionMonitor:
             except Exception:
                 log.debug("Could not unregister session events", exc_info=True)
 
+    def _unregister_device(self, device_id: str) -> None:
+        manager, callback = self._registrations.pop(device_id)
+        try:
+            manager.UnregisterSessionNotification(callback)
+        except Exception:
+            log.debug("Could not unregister device notifications", exc_info=True)
+        for key in list(self._session_registrations):
+            if key[0] == device_id:
+                self._unwatch_session(key)
+
     def _register_devices(self, active_devices: dict, callback_type, errors: list[str]) -> bool:
         """Register each active output once and drop removed ones; return whether the set changed."""
         changed = False
         # Unregister endpoints that disappeared or were disabled.
         for device_id in list(self._registrations):
             if device_id not in active_devices:
-                manager, callback, _name = self._registrations.pop(device_id)
-                try:
-                    manager.UnregisterSessionNotification(callback)
-                except Exception:
-                    log.debug("Could not unregister a removed device", exc_info=True)
-                for key in list(self._session_registrations):
-                    if key[0] == device_id:
-                        self._unwatch_session(key)
+                self._unregister_device(device_id)
                 changed = True
 
         for device_id, device in active_devices.items():
@@ -171,22 +170,18 @@ class AudioSessionMonitor:
                         lambda session, eid=device_id, dname=name: self._new_session(session, eid, dname)
                     )
                     manager.RegisterSessionNotification(callback)
-                    self._registrations[device_id] = (manager, callback, name)
+                    self._registrations[device_id] = (manager, callback)
                     changed = True
-                self._sync_sessions(device_id)
+                self._sync_sessions(device_id, name, errors)
             except Exception as exc:
                 errors.append(f"{name}: {exc}")
-                # Remove a partially registered entry so the next pass retries.
-                registration = self._registrations.pop(device_id, None)
-                if registration is not None:
-                    try:
-                        registration[0].UnregisterSessionNotification(registration[1])
-                    except Exception:
-                        log.debug("Could not unregister a failed device", exc_info=True)
+                if device_id in self._registrations:
+                    self._unregister_device(device_id)
         return changed
 
-    def _sync_sessions(self, device_id: str) -> None:
+    def _sync_sessions(self, device_id: str, name: str, errors: list[str]) -> None:
         """Watch the sessions on one registered output and stop watching ended ones."""
+        from comtypes import COMError
         from pycaw.callbacks import AudioSessionEvents
         from pycaw.pycaw import AudioSession, IAudioSessionControl2
 
@@ -194,13 +189,23 @@ class AudioSessionMonitor:
         # Core Audio's requirements.
         enumerator = self._registrations[device_id][0].GetSessionEnumerator()
         live_keys = set()
+        complete = True
         for index in range(enumerator.GetCount()):
-            control = enumerator.GetSession(index)
-            if control is not None:
+            try:
+                control = enumerator.GetSession(index)
+                if control is None:
+                    continue
                 session = AudioSession(control.QueryInterface(IAudioSessionControl2))
-                self._watch_session(session, device_id, AudioSessionEvents)
-                if session.State != 2:
-                    live_keys.add((device_id, str(session.InstanceIdentifier)))
+                if session.State == 2:
+                    continue
+                key = (device_id, str(session.InstanceIdentifier))
+                self._watch_session(session, key, AudioSessionEvents)
+                live_keys.add(key)
+            except (COMError, OSError) as exc:
+                errors.append(f"{name}, session {index}: {exc}")
+                complete = False
+        if not complete:
+            return  # An unreadable session may still be one of the watched ones.
         for key in list(self._session_registrations):
             if key[0] == device_id and key not in live_keys:
                 self._unwatch_session(key)
@@ -292,14 +297,8 @@ class AudioSessionMonitor:
                     device_enumerator.UnregisterEndpointNotificationCallback(device_callback)
                 except Exception:
                     pass
-            for key in list(self._session_registrations):
-                self._unwatch_session(key)
-            for manager, callback, _name in list(self._registrations.values()):
-                try:
-                    manager.UnregisterSessionNotification(callback)
-                except Exception:
-                    pass
-            self._registrations.clear()
+            for device_id in list(self._registrations):
+                self._unregister_device(device_id)
             if com_initialized and comtypes is not None:
                 try:
                     comtypes.CoUninitialize()
