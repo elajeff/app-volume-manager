@@ -91,6 +91,18 @@ class RuleActionTests(unittest.TestCase):
         app.refresh_list()
         self.assertFalse(app.checked_rows)
 
+    def test_failed_volume_write_is_reported_after_saving_the_rule(self):
+        session = discord(Mock(side_effect=OSError("device disappeared")))
+        session.process_signature = "discord.exe|main"
+        app = open_window(self, sessions=[session])
+        check_the_only_row(app)
+
+        app.apply_to_selected()
+
+        self.assertEqual(app.store.saved[-1][0].volume, 50)
+        self.assertEqual(session.current_volume, 100)
+        self.assertIn("Saved 1 rule(s). Could not set", app.status_var.get())
+
     def remove_selected(self, saved, confirmed):
         rule = AppRule("Discord.exe", 70) if saved else None
         app = open_window(self, sessions=[discord(volume=20)], rules=[rule] if rule else [])
