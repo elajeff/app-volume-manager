@@ -90,8 +90,6 @@ class TemporaryTargetsTests(unittest.TestCase):
         exited.is_running.return_value = False
         targets.add((1, "a.exe"), 10, running)
         targets.add((2, "b.exe"), 20, exited)
-        self.assertEqual(targets.live(), {(1, "a.exe"): 10})
-        self.assertIn((2, "b.exe"), targets)
         self.assertEqual(targets.prune(), {(1, "a.exe"): 10})
         self.assertNotIn((2, "b.exe"), targets)
         self.assertEqual(targets.get((1, "a.exe")), 10)

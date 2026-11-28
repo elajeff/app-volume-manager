@@ -9,22 +9,9 @@ from app_volume_manager.audio_monitor import (
     AudioSessionMonitor,
     refresh_interval_ms,
 )
-from app_volume_manager.volume_service import AudioSession
 
 
 class AudioMonitorTests(unittest.TestCase):
-    def test_new_session_is_wrapped_applied_and_signals_gui(self):
-        session = AudioSession("discord.exe", "session-1", lambda _value: None)
-        applied, changed = [], Mock()
-        monitor = AudioSessionMonitor(
-            wrap_session=lambda *_args: session,
-            on_session_created=applied.append,
-            on_change=changed,
-        )
-        monitor._new_session(object(), "device-1", "Speakers")
-        self.assertEqual(applied, [session])
-        changed.assert_called_once_with(SESSIONS_CHANGED)
-
     def test_visible_and_hidden_refresh_intervals(self):
         self.assertEqual(refresh_interval_ms(True, True), 2_000)
         self.assertEqual(refresh_interval_ms(True, False), 2_000)
@@ -32,7 +19,7 @@ class AudioMonitorTests(unittest.TestCase):
         self.assertEqual(refresh_interval_ms(False, False), 5_000)
 
     def test_healthy_needs_a_ready_monitor_without_errors(self):
-        monitor = AudioSessionMonitor(Mock(), Mock(), Mock())
+        monitor = AudioSessionMonitor(Mock())
         self.assertFalse(monitor.healthy)
         monitor._set_status(True, None)
         self.assertTrue(monitor.healthy)
@@ -75,13 +62,9 @@ class _Manager:
 
 
 class NotificationLifecycleTests(unittest.TestCase):
-    def run_monitor(self, devices, endpoint_enumerator, changed, applied, on_wait):
+    def run_monitor(self, devices, endpoint_enumerator, changed, on_wait):
         """Run one monitor pass per on_wait call; on_wait(n) returns the wait() result."""
-        monitor = AudioSessionMonitor(
-            wrap_session=lambda raw, *_args: AudioSession("Discord.exe", raw.InstanceIdentifier, lambda _: None),
-            on_session_created=applied,
-            on_change=changed,
-        )
+        monitor = AudioSessionMonitor(changed)
         device_queries = []
 
         def get_all_devices(**_kwargs):
@@ -127,7 +110,7 @@ class NotificationLifecycleTests(unittest.TestCase):
         manager1, manager2 = _Manager(first), _Manager(second)
         devices = [SimpleNamespace(id="speakers", AudioSessionManager=manager1)]
         endpoint_enumerator = Mock()
-        changed, applied = Mock(), Mock()
+        changed = Mock()
 
         def on_wait(call, monitor):
             if call == 1:
@@ -137,11 +120,12 @@ class NotificationLifecycleTests(unittest.TestCase):
                 devices.append(SimpleNamespace(id="headset", AudioSessionManager=manager2))
                 endpoint_enumerator.RegisterEndpointNotificationCallback.call_args.args[0].on_device_added("headset")
                 self.assertTrue(monitor._refresh_event.is_set())
+                changed.reset_mock()
                 manager1.callback.on_session_created(_Session("new-voice"))
+                changed.assert_called_once_with(SESSIONS_CHANGED)
             return True
 
-        monitor, device_queries = self.run_monitor(devices, endpoint_enumerator, changed, applied, on_wait)
-        applied.assert_called_once()
+        monitor, device_queries = self.run_monitor(devices, endpoint_enumerator, changed, on_wait)
         self.assertTrue(first.unregistered and second.unregistered)
         self.assertTrue(manager1.unregistered and manager2.unregistered)
         endpoint_enumerator.UnregisterEndpointNotificationCallback.assert_called_once()
@@ -161,7 +145,7 @@ class NotificationLifecycleTests(unittest.TestCase):
                         session.callback.on_state_changed(0, "inactive")
                     return not timed_out
 
-                _monitor, device_queries = self.run_monitor(devices, Mock(), changed, Mock(), on_wait)
+                _monitor, device_queries = self.run_monitor(devices, Mock(), changed, on_wait)
                 self.assertEqual(len(device_queries), expected_queries)
                 self.assertIn(SESSIONS_CHANGED, [call.args[0] for call in changed.call_args_list])
 
@@ -182,7 +166,7 @@ class NotificationLifecycleTests(unittest.TestCase):
             self.assertIn("session disappeared", monitor.last_error)
             return True
 
-        self.run_monitor(devices, Mock(), Mock(), Mock(), on_wait)
+        self.run_monitor(devices, Mock(), Mock(), on_wait)
         self.assertTrue(manager.unregistered)
 
 

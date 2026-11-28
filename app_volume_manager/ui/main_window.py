@@ -35,7 +35,7 @@ from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
 from app_volume_manager.ui.windows_shell import destroy_icon, set_window_icon
 from app_volume_manager.volume_service import VolumeRuleEngine
 
-AUDIO_EVENT_CHECK_MS = 100
+AUDIO_EVENT_CHECK_MS = 50
 STARTUP_CHECK_DELAY_MS = 60_000
 
 
@@ -116,11 +116,7 @@ class VolumeManagerApp:
             self.audio_ready = True
         except AudioBackendError as exc:
             startup_errors.append(str(exc))
-        self.audio_monitor = monitor_factory(
-            wrap_session=self.backend.wrap_notified_session,
-            on_session_created=self._apply_notified_session,
-            on_change=self._queue_audio_event,
-        )
+        self.audio_monitor = monitor_factory(on_change=self._queue_audio_event)
         self.audio_monitor.start()
         if self.audio_ready:
             try:
@@ -424,14 +420,6 @@ class VolumeManagerApp:
     def _queue_audio_event(self, kind: str) -> None:
         if not self._closing:
             self._audio_event_queue.put(kind)
-
-    def _apply_notified_session(self, session) -> None:
-        """Apply a persistent rule on the Core Audio callback thread immediately."""
-        if self._closing:
-            return
-        self.engine.scan([session], tuple(self.rules), temporary_targets=self.temporary.live())
-        # AudioSessionMonitor queues the GUI refresh after this callback returns.
-        # COM session objects themselves never cross from the callback thread to Tk.
 
     def _on_table_click(self, event) -> str | None:
         # Treat clicking any cell in a process row as selecting that process,
