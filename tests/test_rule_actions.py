@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from app_volume_manager.audio_monitor import SESSIONS_CHANGED
 from app_volume_manager.rules import AppRule
 from app_volume_manager.settings import SettingsError
+from app_volume_manager.ui.main_window import AUDIO_EVENT_CHECK_MS
 from app_volume_manager.volume_service import AudioSession
 from tests.support import click_row, close_window, open_window
 
@@ -161,13 +162,16 @@ class RuleActionTests(unittest.TestCase):
         rule = AppRule("Discord.exe", 20)
         app = open_window(self, sessions=[discord(volume=20)], rules=[rule], monitor_factory=monitor_factory)
         check_the_only_row(app)
-        app.backend.sessions = [discord(writes.append)]
+        new_session = discord(writes.append)
+        app.backend.sessions = [new_session]
         callbacks["on_change"](SESSIONS_CHANGED)
         with patch(f"{MESSAGEBOX}.askyesno", return_value=True):
             app.remove_selected()
 
-        app._process_audio_events()
+        app.root.after(AUDIO_EVENT_CHECK_MS * 2, app.root.quit)
+        app.root.mainloop()
 
+        self.assertIs(app.last_sessions[0], new_session)
         self.assertEqual(app.store.saved[-1], [])
         self.assertEqual(writes, [])
 
