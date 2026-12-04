@@ -48,10 +48,19 @@ class _Process:
         return self._cmdline
 
 
+_processes = {}
+
+
+def _lookup_process(pid):
+    if pid not in _processes:
+        raise psutil.NoSuchProcess(pid)
+    return _processes[pid]
+
+
 class _Session:
     def __init__(self, pid=120, name="Discord.exe", cmdline=None, display="Discord audio"):
         self.ProcessId = pid
-        self.Process = _Process(pid, name, cmdline or [name])
+        self.Process = _processes[pid] = _Process(pid, name, cmdline or [name])
         self.InstanceIdentifier = f"session-instance-{pid}"
         self.Identifier = f"session-identifier-{pid}"
         self.DisplayName = display
@@ -78,6 +87,12 @@ class _Device:
 
 
 class AudioBackendTests(unittest.TestCase):
+    def setUp(self):
+        _processes.clear()
+        patcher = patch("app_volume_manager.audio_backend.psutil.Process", _lookup_process)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def fake_pycaw(self, devices, sessions):
         constants = types.ModuleType("pycaw.constants")
         constants.DEVICE_STATE = types.SimpleNamespace(ACTIVE=types.SimpleNamespace(value=1))
@@ -95,7 +110,7 @@ class AudioBackendTests(unittest.TestCase):
 
     def test_falls_back_to_documented_default_output_enumeration(self):
         session = _Session(pid=123, cmdline=["Discord.exe", "--type=renderer"])
-        modules = self.fake_pycaw([_Device()], [session])
+        modules = self.fake_pycaw([], [session])
         backend = WindowsAudioBackend()
         with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
             result = backend.get_sessions()
@@ -128,6 +143,12 @@ class AudioBackendTests(unittest.TestCase):
         self.assertEqual(result[0].process_id, 555)
         self.assertEqual(result[0].device_name, "Test Speakers")
         self.assertEqual(result[0].process_signature, "discord.exe|main")
+
+    def test_no_fallback_when_devices_list_but_have_no_sessions(self):
+        modules = self.fake_pycaw([_Device()], [_Session(pid=9)])
+        backend = WindowsAudioBackend()
+        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+            self.assertEqual(backend.get_sessions(), [])
 
     def sweep(self, backend, sessions):
         """Run get_sessions against a freshly listed device whose only sessions are `sessions`."""
