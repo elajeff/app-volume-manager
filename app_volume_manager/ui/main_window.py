@@ -32,7 +32,6 @@ from app_volume_manager.ui.slider_color_dialog import SliderColorDialog
 from app_volume_manager.ui.theme import PALETTES, apply_base_theme, configure_scrollbars, configure_volume_slider
 from app_volume_manager.ui.tray import start_tray_icon
 from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
-from app_volume_manager.ui.windows_shell import destroy_icon, set_window_icon
 from app_volume_manager.volume_service import VolumeRuleEngine
 
 AUDIO_EVENT_CHECK_MS = 50
@@ -71,7 +70,6 @@ class VolumeManagerApp:
         self._startup = startup
         self.theme = "light"
         self.slider_thumb_color = PreferenceStore.DEFAULT_SLIDER_THUMB_COLOR
-        self._native_icon_handle = None
         self.backend = backend if backend is not None else WindowsAudioBackend()
         self.engine = engine if engine is not None else VolumeRuleEngine()
         self.rules: list[AppRule] = []
@@ -171,15 +169,6 @@ class VolumeManagerApp:
         except (OSError, tk.TclError):
             self.window_icon = None
 
-        # When launched from source, Windows otherwise may use pythonw.exe's icon
-        # for the taskbar button. An explicit WM_SETICON sets the window icon directly.
-        try:
-            self.root.update_idletasks()
-            self._native_icon_handle = set_window_icon(self.root.winfo_id(), icon_path)
-        except (AttributeError, OSError, tk.TclError):
-            # Tk's own icon APIs remain as a fallback.
-            pass
-
     def _apply_theme(self, theme: str) -> None:
         """Apply a small, consistent light or dark palette to the Tk UI."""
         self.theme = theme if theme in PALETTES else "light"
@@ -211,7 +200,7 @@ class VolumeManagerApp:
         outer.pack(fill="both", expand=True)
         # Grid gives the process table the only expandable row. Unlike a long
         # pack() chain, a short window compresses the table instead of letting
-        # its requested 14-row height push the volume/actions/settings off-screen.
+        # its requested height push the volume/actions/settings off-screen.
         outer.grid_columnconfigure(0, weight=1)
         outer.grid_rowconfigure(3, weight=1)
 
@@ -233,7 +222,7 @@ class VolumeManagerApp:
         description = ttk.Label(
             outer,
             text=(
-                "Lists running processes with audio. Audio sessions counts the separate Windows "
+                "Lists running processes with audio. Sessions counts the separate Windows "
                 "sessions owned by each process; a rule adjusts each session. Saved rules apply "
                 "when matching sessions appear."
             ),
@@ -517,6 +506,7 @@ class VolumeManagerApp:
                 f"Set a temporary target of {target}% for {temporary_count} checked process instance(s). "
                 "Use Add rule for app for a persistent rule when a process profile can't be identified."
             )
+
     def remove_selected(self) -> None:
         selected = self._selected_rows()
         if not selected:
@@ -794,6 +784,3 @@ class VolumeManagerApp:
                 pass
         self.backend.shutdown()
         self.root.destroy()
-        if self._native_icon_handle:
-            destroy_icon(self._native_icon_handle)
-            self._native_icon_handle = None
