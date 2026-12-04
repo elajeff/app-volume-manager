@@ -289,16 +289,21 @@ class SliderColorDialog:
                 color = normalize_hex_color(self.hex_var.get())
             else:
                 color = self.current_color
-            self.preference_store.save_slider_thumb_color(color)
-            self.apply_color(color)
-            self.status_var.set(f"Slider color saved ({color}).")
-            self.dialog.destroy()
-        except (TypeError, ValueError, SettingsError) as exc:
+        except (TypeError, ValueError) as exc:
             messagebox.showerror(
                 APP_NAME,
                 f"Please enter a valid color. RGB values must be 0–255, or use a six-digit HEX value.\n\n{exc}",
                 parent=self.dialog,
             )
+            return
+        try:
+            self.preference_store.save_slider_thumb_color(color)
+        except SettingsError as exc:
+            messagebox.showerror(APP_NAME, str(exc), parent=self.dialog)
+            return
+        self.apply_color(color)
+        self.status_var.set(f"Slider color saved ({color}).")
+        self.dialog.destroy()
 
     def reset_to_default(self) -> None:
         # Reset the live preview; Save color commits it, while Cancel still
