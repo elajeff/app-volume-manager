@@ -3,7 +3,9 @@
 import tkinter as tk
 import unittest
 from tkinter import ttk
+from unittest.mock import patch
 
+from app_volume_manager.settings import SettingsError
 from tests.support import FakePreferenceStore, descendants, open_window
 
 
@@ -97,6 +99,43 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
         if callback_errors:
             raise callback_errors[0]
         self.assertEqual(saved_colors, ["#1677FF"])
+
+    def test_failed_save_shows_the_save_error_and_keeps_the_dialog_open(self):
+        store = FakePreferenceStore()
+        store.error = SettingsError("Could not save settings to preferences.json: read only")
+        app = open_window(self, preference_store=store)
+        root = app.root
+        callback_errors = []
+        shown = []
+
+        def save_and_cancel():
+            try:
+                dialog = next(
+                    child for child in root.winfo_children()
+                    if isinstance(child, tk.Toplevel)
+                )
+                buttons = [
+                    child for child in descendants(dialog)
+                    if isinstance(child, ttk.Button)
+                ]
+                with patch(
+                    "app_volume_manager.ui.slider_color_dialog.messagebox.showerror",
+                    side_effect=lambda *args, **kwargs: shown.append(args[1]),
+                ):
+                    next(button for button in buttons if button.cget("text") == "Save color").invoke()
+                self.assertTrue(dialog.winfo_exists())
+                next(button for button in buttons if button.cget("text") == "Cancel").invoke()
+            except BaseException as exc:
+                callback_errors.append(exc)
+                for child in root.winfo_children():
+                    if isinstance(child, tk.Toplevel):
+                        child.destroy()
+
+        root.after(150, save_and_cancel)
+        app.edit_slider_thumb_color()
+        if callback_errors:
+            raise callback_errors[0]
+        self.assertEqual(shown, [str(store.error)])
 
 
 if __name__ == "__main__":

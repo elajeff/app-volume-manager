@@ -50,6 +50,7 @@ class FakePreferenceStore:
         self.theme = theme
         self.color = color
         self.saved_colors = []
+        self.error = None
 
     def load_preferences(self):
         return self.theme, self.color
@@ -58,6 +59,8 @@ class FakePreferenceStore:
         self.theme = theme
 
     def save_slider_thumb_color(self, color):
+        if self.error is not None:
+            raise self.error
         self.saved_colors.append(color)
         self.color = color
 
