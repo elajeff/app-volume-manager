@@ -14,6 +14,8 @@ HEADINGS = (
     ("target", "Target"),
     ("status", "Rule status"),
 )
+FIXED_WIDTHS = {"checked": 60, "pid": 60, "sessions": 80, "current": 84, "target": 84}
+FLEXIBLE_MINIMUMS = {"application": 110, "details": 130, "status": 120}
 
 
 class ProcessTable:
@@ -27,14 +29,10 @@ class ProcessTable:
         )
         for column, title in HEADINGS:
             self.tree.heading(column, text=title)
-        self.tree.column("checked", width=60, minwidth=60, anchor="center", stretch=False)
-        self.tree.column("application", width=140, minwidth=110, stretch=False)
-        self.tree.column("pid", width=60, minwidth=60, anchor="center", stretch=False)
-        self.tree.column("sessions", width=80, minwidth=80, anchor="center", stretch=False)
-        self.tree.column("details", width=170, minwidth=130, stretch=False)
-        self.tree.column("current", width=84, minwidth=84, anchor="center", stretch=False)
-        self.tree.column("target", width=84, minwidth=84, anchor="center", stretch=False)
-        self.tree.column("status", width=150, minwidth=120, stretch=False)
+        for column, width in FIXED_WIDTHS.items():
+            self.tree.column(column, width=width, minwidth=width, anchor="center", stretch=False)
+        for column, minimum in FLEXIBLE_MINIMUMS.items():
+            self.tree.column(column, width=minimum, minwidth=minimum, stretch=False)
         self.tree.bind("<Button-1>", on_click)
         self.tree.bind("<Configure>", self.fit_columns, add="+")
 
@@ -94,27 +92,19 @@ class ProcessTable:
         if available < 100:
             return  # Geometry is not settled yet; the next Configure event retries.
 
-        fixed_widths = {
-            "checked": 60,
-            "pid": 60,
-            "sessions": 80,
-            "current": 84,
-            "target": 84,
-        }
-        flexible_minimums = {"application": 110, "details": 130, "status": 120}
-        minimum_total = sum(fixed_widths.values()) + sum(flexible_minimums.values())
+        minimum_total = sum(FIXED_WIDTHS.values()) + sum(FLEXIBLE_MINIMUMS.values())
         if available >= minimum_total:
             remaining = available - minimum_total
             weights = {"application": 1.0, "details": 1.5, "status": 1.1}
             total_weight = sum(weights.values())
-            widths = dict(fixed_widths)
+            widths = dict(FIXED_WIDTHS)
             allocated = 0
             for column in ("application", "details"):
                 extra = int(remaining * weights[column] / total_weight)
-                widths[column] = flexible_minimums[column] + extra
+                widths[column] = FLEXIBLE_MINIMUMS[column] + extra
                 allocated += extra
             widths["status"] = (
-                flexible_minimums["status"] + remaining - allocated
+                FLEXIBLE_MINIMUMS["status"] + remaining - allocated
             )
             for column, width in widths.items():
                 self.tree.column(column, width=width, stretch=False)
@@ -122,6 +112,6 @@ class ProcessTable:
         else:
             # Preserve readable minimums on unusually narrow displays and let
             # the user reach the remaining columns with the horizontal scrollbar.
-            for column, width in {**fixed_widths, **flexible_minimums}.items():
+            for column, width in {**FIXED_WIDTHS, **FLEXIBLE_MINIMUMS}.items():
                 self.tree.column(column, width=width, stretch=False)
             self.horizontal_scrollbar.grid(row=1, column=0, sticky="ew")
