@@ -61,24 +61,11 @@ class WindowsAudioBackend:
             pass
 
         process = None
-        try:
-            process = session.Process
-        except Exception:
-            pass
-
-        if process_id is None or process_id <= 0:
-            try:
-                process_id = int(process.pid) if process is not None else None
-            except (AttributeError, TypeError, ValueError, OSError):
-                process_id = None
-
-        if process is None and process_id and process_id > 0:
-            # Some transient or inaccessible sessions don't resolve through
-            # pycaw's convenience property; try the underlying psutil lookup.
+        if process_id is not None and process_id > 0:
             try:
                 process = psutil.Process(process_id)
             except psutil.Error:
-                process = None
+                pass
 
         started = None
         if process is not None:
@@ -219,10 +206,10 @@ class WindowsAudioBackend:
                 device_errors.append(f"{device_name}: {exc}")
                 self._devices = None  # The device may be gone; list them again next time.
 
-        # Pycaw's documented helper is a compatibility fallback for its default
-        # output endpoint. This covers setups where per-device enumeration
-        # differs across Pycaw/Windows audio-stack versions.
-        if not collected:
+        # Pycaw's helper reads the default output endpoint directly. Use it when
+        # the per-device scan found nothing because something failed or no
+        # devices were listed, not when the devices simply have no sessions.
+        if not collected and (device_errors or not devices):
             try:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore", UserWarning)
@@ -236,19 +223,12 @@ class WindowsAudioBackend:
             except Exception as exc:
                 device_errors.append(f"Default-output fallback failed: {exc}")
 
-        # De-duplicate by endpoint + session instance. Keep the same process PID
-        # visible as a single process row in process_list.py, while preserving all
-        # audio sessions in the backend for volume application.
-        unique: dict[str, AudioSession] = {}
-        for session in collected:
-            unique.setdefault(session.session_id, session)
-
-        live_pids = {session.process_id for session in unique.values()}
+        live_pids = {session.process_id for session in collected}
         for pid in list(self._identities):
             if pid not in live_pids:
                 self._identities.pop(pid, None)
 
         self.last_warnings = device_errors[:3]
-        if not unique and device_errors:
+        if not collected and device_errors:
             raise AudioBackendError("Could not read Windows audio sessions: " + " | ".join(device_errors[:3]))
-        return list(unique.values())
+        return collected
