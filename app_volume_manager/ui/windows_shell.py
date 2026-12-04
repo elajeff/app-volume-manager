@@ -1,7 +1,6 @@
 """Win32 calls for the taskbar identity and the window icon."""
 
 import ctypes
-import sys
 from pathlib import Path
 
 APP_USER_MODEL_ID = "AppVolumeManager.Desktop"
@@ -14,8 +13,6 @@ _LR_LOADFROMFILE = 0x0010
 
 def set_app_user_model_id() -> None:
     """Give the source-run app its own Windows taskbar identity instead of Python's."""
-    if sys.platform != "win32":
-        return
     try:
         setter = ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID
         setter.argtypes = [ctypes.c_wchar_p]
@@ -51,8 +48,6 @@ def set_window_icon(hwnd: int, icon_path: Path) -> int | None:
 
 
 def destroy_icon(handle: int) -> None:
-    if sys.platform != "win32":
-        return
     try:
         destroy = ctypes.windll.user32.DestroyIcon
         destroy.argtypes = [ctypes.c_void_p]

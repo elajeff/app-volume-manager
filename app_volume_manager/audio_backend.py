@@ -1,6 +1,5 @@
 """Enumerate Windows playback audio sessions and expose safe volume callbacks."""
 
-import sys
 import warnings
 from pathlib import PureWindowsPath
 
@@ -24,8 +23,6 @@ class WindowsAudioBackend:
         self._identities: dict[int, tuple] = {}
 
     def initialize(self) -> None:
-        if sys.platform != "win32":
-            raise AudioBackendError("App Volume Manager only works on Windows.")
         try:
             import comtypes
 
@@ -35,7 +32,7 @@ class WindowsAudioBackend:
             raise AudioBackendError(f"Could not initialize Windows audio access: {exc}") from exc
 
     def shutdown(self) -> None:
-        if sys.platform != "win32" or not self._com_initialized:
+        if not self._com_initialized:
             return
         self._devices = None  # Release the COM objects while COM is still initialized.
         try:
@@ -154,9 +151,6 @@ class WindowsAudioBackend:
         )
 
     def get_sessions(self) -> list[AudioSession]:
-        if sys.platform != "win32":
-            raise AudioBackendError("Audio session monitoring is available on Windows only.")
-
         try:
             from pycaw.constants import DEVICE_STATE, EDataFlow
             from pycaw.pycaw import AudioSession as PycawAudioSession

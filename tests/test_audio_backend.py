@@ -112,7 +112,7 @@ class AudioBackendTests(unittest.TestCase):
         session = _Session(pid=123, cmdline=["Discord.exe", "--type=renderer"])
         modules = self.fake_pycaw([], [session])
         backend = WindowsAudioBackend()
-        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+        with patch.dict(sys.modules, modules):
             result = backend.get_sessions()
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0].process_id, 123)
@@ -137,7 +137,7 @@ class AudioBackendTests(unittest.TestCase):
         device.AudioSessionManager = Manager()
         modules = self.fake_pycaw([device], [session])
         backend = WindowsAudioBackend()
-        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+        with patch.dict(sys.modules, modules):
             result = backend.get_sessions()
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0].process_id, 555)
@@ -159,7 +159,7 @@ class AudioBackendTests(unittest.TestCase):
         device = _Device()
         device.AudioSessionManager = Manager()
         modules = self.fake_pycaw([device], [])
-        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+        with patch.dict(sys.modules, modules):
             return backend.get_sessions()
 
     def test_devices_are_listed_once_until_invalidated(self):
@@ -167,7 +167,7 @@ class AudioBackendTests(unittest.TestCase):
         modules = self.fake_pycaw([_Device()], [])
         modules["pycaw.pycaw"].AudioUtilities.GetAllDevices = lambda **_kwargs: listings.append(1) or [_Device()]
         backend = WindowsAudioBackend()
-        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+        with patch.dict(sys.modules, modules):
             backend.get_sessions()
             backend.get_sessions()
             self.assertEqual(len(listings), 1)
@@ -182,7 +182,7 @@ class AudioBackendTests(unittest.TestCase):
                 raise OSError("device removed")
         backend = WindowsAudioBackend()
         modules = self.fake_pycaw([BrokenDevice()], [_Session(pid=7)])
-        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+        with patch.dict(sys.modules, modules):
             backend.get_sessions()
         self.assertIsNone(backend._devices)
 
