@@ -6,7 +6,9 @@ binaries = []
 hiddenimports = []
 tmp_ret = collect_all('pycaw')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
-tmp_ret = collect_all('comtypes')
+# comtypes' own tests would pull unittest and setuptools into the build.
+tmp_ret = collect_all(
+    'comtypes', filter_submodules=lambda name: not name.startswith('comtypes.test'), exclude_datas=['test'])
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 
@@ -19,7 +21,9 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    # No TLS, and the only image file Pillow opens is a PNG. hashlib, hmac and
+    # Pillow still import without these.
+    excludes=['ssl', '_hashlib', 'PIL._avif', 'PIL._webp', 'PIL._imagingcms'],
     noarchive=False,
     optimize=0,
 )

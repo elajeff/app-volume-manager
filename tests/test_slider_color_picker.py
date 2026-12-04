@@ -3,7 +3,9 @@
 import tkinter as tk
 import unittest
 from tkinter import ttk
+from unittest.mock import patch
 
+from app_volume_manager.settings import SettingsError
 from tests.support import FakePreferenceStore, descendants, open_window
 
 
@@ -21,6 +23,9 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
                 canvases = [child for child in descendants(dialog) if isinstance(child, tk.Canvas)]
                 palette = next(canvas for canvas in canvases if int(canvas.cget("width")) == 230)
                 hue = next(canvas for canvas in canvases if int(canvas.cget("width")) == 18)
+                # Tk drops generated pointer events for widgets that aren't mapped yet.
+                while not (palette.winfo_ismapped() and hue.winfo_ismapped()):
+                    root.update()
 
                 # Click the palette, then move within it toward the edge as a user
                 # might while heading for Save. The clicked color must stay fixed.
@@ -81,6 +86,8 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
                 self.assertEqual(app.slider_thumb_color, "#1677FF")
                 save_button = next(button for button in buttons if button.cget("text") == "Save color")
                 save_button.invoke()
+                # The 300 ms session poll can overwrite the status once control returns to the loop.
+                self.assertIn("saved", app.status_var.get().casefold())
             except BaseException as exc:
                 callback_errors.append(exc)
                 for child in root.winfo_children():
@@ -92,7 +99,43 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
         if callback_errors:
             raise callback_errors[0]
         self.assertEqual(saved_colors, ["#1677FF"])
-        self.assertIn("saved", app.status_var.get().casefold())
+
+    def test_failed_save_shows_the_save_error_and_keeps_the_dialog_open(self):
+        store = FakePreferenceStore()
+        store.error = SettingsError("Could not save settings to preferences.json: read only")
+        app = open_window(self, preference_store=store)
+        root = app.root
+        callback_errors = []
+        shown = []
+
+        def save_and_cancel():
+            try:
+                dialog = next(
+                    child for child in root.winfo_children()
+                    if isinstance(child, tk.Toplevel)
+                )
+                buttons = [
+                    child for child in descendants(dialog)
+                    if isinstance(child, ttk.Button)
+                ]
+                with patch(
+                    "app_volume_manager.ui.slider_color_dialog.messagebox.showerror",
+                    side_effect=lambda *args, **kwargs: shown.append(args[1]),
+                ):
+                    next(button for button in buttons if button.cget("text") == "Save color").invoke()
+                self.assertTrue(dialog.winfo_exists())
+                next(button for button in buttons if button.cget("text") == "Cancel").invoke()
+            except BaseException as exc:
+                callback_errors.append(exc)
+                for child in root.winfo_children():
+                    if isinstance(child, tk.Toplevel):
+                        child.destroy()
+
+        root.after(150, save_and_cancel)
+        app.edit_slider_thumb_color()
+        if callback_errors:
+            raise callback_errors[0]
+        self.assertEqual(shown, [str(store.error)])
 
 
 if __name__ == "__main__":
