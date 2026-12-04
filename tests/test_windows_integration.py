@@ -37,6 +37,7 @@ class WindowsIntegrationTests(unittest.TestCase):
              patch.object(startup, "_remove_legacy"), \
              patch.object(startup, "_legacy_enabled", return_value=False):
             try:
+                startup.set_startup_enabled(False)  # No task yet.
                 self.assertFalse(startup.check_startup())
                 startup.set_startup_enabled(True)
                 self.assertTrue(startup.check_startup())
