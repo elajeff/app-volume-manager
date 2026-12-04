@@ -54,6 +54,8 @@ try {
             Write-Output $state
         }
     }
+    # A missing task leaves $? false, which would otherwise become exit code 1.
+    exit 0
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
