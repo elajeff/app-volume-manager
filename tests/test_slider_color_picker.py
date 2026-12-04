@@ -21,6 +21,9 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
                 canvases = [child for child in descendants(dialog) if isinstance(child, tk.Canvas)]
                 palette = next(canvas for canvas in canvases if int(canvas.cget("width")) == 230)
                 hue = next(canvas for canvas in canvases if int(canvas.cget("width")) == 18)
+                # Tk drops generated pointer events for widgets that aren't mapped yet.
+                while not (palette.winfo_ismapped() and hue.winfo_ismapped()):
+                    root.update()
 
                 # Click the palette, then move within it toward the edge as a user
                 # might while heading for Save. The clicked color must stay fixed.
@@ -81,6 +84,8 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
                 self.assertEqual(app.slider_thumb_color, "#1677FF")
                 save_button = next(button for button in buttons if button.cget("text") == "Save color")
                 save_button.invoke()
+                # The 300 ms session poll can overwrite the status once control returns to the loop.
+                self.assertIn("saved", app.status_var.get().casefold())
             except BaseException as exc:
                 callback_errors.append(exc)
                 for child in root.winfo_children():
@@ -92,7 +97,6 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
         if callback_errors:
             raise callback_errors[0]
         self.assertEqual(saved_colors, ["#1677FF"])
-        self.assertIn("saved", app.status_var.get().casefold())
 
 
 if __name__ == "__main__":
