@@ -134,8 +134,6 @@ def _remove_legacy() -> None:
 
 
 def set_startup_enabled(enabled: bool) -> None:
-    if os.name != "nt":
-        raise OSError("Automatic startup is only supported on Windows.")
     _run_task_command("enable" if enabled else "disable")
     # Keep the existing launch method if registering its replacement failed.
     _remove_legacy()
@@ -147,8 +145,6 @@ def check_startup() -> bool:
     An enabled Run entry from earlier versions is replaced by the sign-in task,
     and a task registered with outdated settings is registered again.
     """
-    if os.name != "nt":
-        return False
     if _legacy_enabled():
         set_startup_enabled(True)
         return True

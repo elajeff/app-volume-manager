@@ -173,13 +173,12 @@ class VolumeManagerApp:
 
         # When launched from source, Windows otherwise may use pythonw.exe's icon
         # for the taskbar button. An explicit WM_SETICON sets the window icon directly.
-        if sys.platform == "win32":
-            try:
-                self.root.update_idletasks()
-                self._native_icon_handle = set_window_icon(self.root.winfo_id(), icon_path)
-            except (AttributeError, OSError, tk.TclError):
-                # Tk's own icon APIs remain as a fallback.
-                pass
+        try:
+            self.root.update_idletasks()
+            self._native_icon_handle = set_window_icon(self.root.winfo_id(), icon_path)
+        except (AttributeError, OSError, tk.TclError):
+            # Tk's own icon APIs remain as a fallback.
+            pass
 
     def _apply_theme(self, theme: str) -> None:
         """Apply a small, consistent light or dark palette to the Tk UI."""

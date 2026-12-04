@@ -8,10 +8,6 @@ from app_volume_manager import startup
 
 
 class StartupTests(unittest.TestCase):
-    def test_startup_cannot_be_enabled_off_windows(self):
-        with patch.object(startup.os, "name", "posix"), self.assertRaises(OSError):
-            startup.set_startup_enabled(True)
-
     def test_frozen_startup_command_launches_minimized(self):
         with patch.object(startup.sys, "frozen", True, create=True), \
              patch.object(startup.sys, "executable", r"C:\Apps\AppVolumeManager.exe"):
@@ -83,11 +79,6 @@ class StartupTests(unittest.TestCase):
                 self.assertEqual(startup.check_startup(), expected)
                 self.assertEqual(register.call_count, int(legacy))
                 self.assertEqual([call.args[0] for call in run.call_args_list], commands)
-
-    def test_check_is_a_no_op_off_windows(self):
-        with patch.object(startup.os, "name", "posix"), patch.object(startup, "_run_task_command") as run:
-            self.assertFalse(startup.check_startup())
-        run.assert_not_called()
 
 
 if __name__ == "__main__":
