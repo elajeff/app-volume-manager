@@ -29,7 +29,13 @@ from app_volume_manager.ui import APP_NAME
 from app_volume_manager.ui.process_table import ProcessTable
 from app_volume_manager.ui.rule_dialog import show_rule_dialog
 from app_volume_manager.ui.slider_color_dialog import SliderColorDialog
-from app_volume_manager.ui.theme import PALETTES, apply_base_theme, configure_scrollbars, configure_volume_slider
+from app_volume_manager.ui.theme import (
+    PALETTES,
+    apply_base_theme,
+    color_dropdown_list,
+    configure_scrollbars,
+    configure_volume_slider,
+)
 from app_volume_manager.ui.tray import start_tray_icon
 from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
 from app_volume_manager.volume_service import VolumeRuleEngine
@@ -196,6 +202,7 @@ class VolumeManagerApp:
             messagebox.showerror(APP_NAME, f"Could not save appearance preference:\n{exc}")
             return
         self._apply_theme(requested)
+        color_dropdown_list(self.theme_picker, self.colors)
         self.status_var.set(f"{requested.title()} appearance saved.")
 
     def _build_ui(self) -> None:
@@ -214,7 +221,7 @@ class VolumeManagerApp:
         heading_actions.pack(side="right")
         ttk.Label(heading_actions, text="Appearance").pack(side="left", padx=(0, 6))
         self.theme_var = tk.StringVar(value=self.theme.title())
-        theme_picker = ttk.Combobox(
+        self.theme_picker = theme_picker = ttk.Combobox(
             heading_actions, textvariable=self.theme_var, values=("Light", "Dark"),
             state="readonly", width=8,
         )
@@ -549,7 +556,7 @@ class VolumeManagerApp:
         show_rule_dialog(
             self.root,
             sorted({session.executable for session in self.last_sessions}, key=str.casefold),
-            int(self.target_volume_var.get()),
+            percent(self.target_volume_var.get()),
             self._save_app_rule,
         )
 

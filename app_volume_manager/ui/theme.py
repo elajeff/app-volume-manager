@@ -34,6 +34,10 @@ def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]
     except tk.TclError:
         pass
 
+    # A combobox's drop-down list is a plain Tk listbox, which ttk styles don't reach.
+    for option, color in _list_colors(colors).items():
+        root.option_add(f"*TCombobox*Listbox.{option}", color)
+
     style.configure(
         ".", font=("Segoe UI", 9), background=colors["background"],
         foreground=colors["text"],
@@ -85,6 +89,20 @@ def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]
         troughcolor=colors["trough"],
     )
     return style, colors
+
+
+def _list_colors(colors: dict[str, str]) -> dict[str, str]:
+    return {
+        "background": colors["field"], "foreground": colors["text"],
+        "selectBackground": colors["selected"], "selectForeground": colors["text"],
+    }
+
+
+def color_dropdown_list(combobox: ttk.Combobox, colors: dict[str, str]) -> None:
+    """Recolor a drop-down list that already exists; new ones follow apply_base_theme()."""
+    listbox = f"{combobox.tk.call('ttk::combobox::PopdownWindow', combobox)}.f.l"
+    for option, color in _list_colors(colors).items():
+        combobox.tk.call(listbox, "configure", f"-{option.lower()}", color)
 
 
 def configure_scrollbars(style: ttk.Style, colors: dict[str, str], slider_color: str) -> None:

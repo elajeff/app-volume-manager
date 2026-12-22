@@ -72,6 +72,22 @@ class RuleActionTests(unittest.TestCase):
 
         self.assertEqual(session.current_volume, 60)
 
+    def test_add_rule_opens_with_the_percentage_the_slider_shows(self):
+        app = open_window(self)
+        app.target_volume_var.set(49.6)
+        with patch("app_volume_manager.ui.main_window.show_rule_dialog") as dialog:
+            app.add_rule()
+        self.assertEqual(dialog.call_args.args[2], 50)
+
+    def test_dropdown_list_follows_the_theme(self):
+        app = open_window(self)
+        popdown = app.root.tk.call("ttk::combobox::PopdownWindow", app.theme_picker)
+        for theme in ("Dark", "Light"):
+            app.theme_var.set(theme)
+            app.change_theme()
+            background = app.root.tk.call(f"{popdown}.f.l", "cget", "-background")
+            self.assertEqual(str(background), app.colors["field"])
+
     def test_temporary_target_survives_audio_gap_but_expires_with_process(self):
         app = open_window(self)
         process = running_process()
