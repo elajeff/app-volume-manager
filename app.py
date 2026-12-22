@@ -10,7 +10,7 @@ from app_volume_manager.settings import default_settings_path
 from app_volume_manager.single_instance import SingleInstance
 from app_volume_manager.ui import APP_NAME
 from app_volume_manager.ui.main_window import VolumeManagerApp
-from app_volume_manager.ui.windows_shell import set_app_user_model_id
+from app_volume_manager.ui.windows_shell import enable_display_scaling, set_app_user_model_id
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +48,7 @@ def main() -> int:
             return 0
         configure_logging()
         set_app_user_model_id()
+        enable_display_scaling()
         root = tk.Tk()
         log_callback_errors(root)
         VolumeManagerApp(root, instance, start_minimized=args.minimized)

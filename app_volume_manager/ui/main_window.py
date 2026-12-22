@@ -36,6 +36,7 @@ from app_volume_manager.ui.theme import (
     color_dropdown_list,
     configure_scrollbars,
     configure_volume_slider,
+    scaled,
 )
 from app_volume_manager.ui.tray import start_tray_icon
 from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
@@ -108,10 +109,10 @@ class VolumeManagerApp:
         self._startup_results: queue.SimpleQueue = queue.SimpleQueue()
 
         self.root.title(APP_NAME)
-        self.root.geometry("1000x620")
+        self.root.geometry(f"{scaled(root, 1000)}x{scaled(root, 620)}")
         # Keep the window comfortably resizable while protecting the controls at
         # the bottom from being pushed off-screen by the process table.
-        self.root.minsize(820, 460)
+        self.root.minsize(scaled(root, 820), scaled(root, 460))
         self.root.protocol("WM_DELETE_WINDOW", self.hide_to_tray)
         self.root.bind("<Map>", self._on_visibility_event, add="+")
         self.root.bind("<Unmap>", self._on_visibility_event, add="+")
@@ -290,7 +291,7 @@ class VolumeManagerApp:
             orient="horizontal",
             variable=self.target_volume_var,
             command=self._update_target_label,
-            length=180,
+            length=scaled(self.root, 180),
             takefocus=True,
             style="Volume.Horizontal.TScale",
         )
@@ -344,7 +345,7 @@ class VolumeManagerApp:
         )
         self.status_var = tk.StringVar(value=self._scan_status)
         self.status_label = ttk.Label(
-            footer, textvariable=self.status_var, wraplength=560, justify="right", anchor="e"
+            footer, textvariable=self.status_var, wraplength=scaled(self.root, 560), justify="right", anchor="e"
         )
         self.status_label.grid(
             row=0, column=1, sticky="e", padx=(12, 0)
@@ -357,8 +358,8 @@ class VolumeManagerApp:
         """Adapt the status line to the available footer width during resizing."""
         if event.widget is not self.root:
             return
-        available = max(180, self.root.winfo_width() - 390)
-        self.status_label.configure(wraplength=min(560, available))
+        available = max(scaled(self.root, 180), self.root.winfo_width() - scaled(self.root, 390))
+        self.status_label.configure(wraplength=min(scaled(self.root, 560), available))
 
     def _show_message(self, text: str) -> None:
         """Show the result of an action long enough to read, then the scan status again."""

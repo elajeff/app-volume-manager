@@ -4,6 +4,8 @@ import tkinter as tk
 from collections.abc import Callable, Collection
 from tkinter import ttk
 
+from app_volume_manager.ui.theme import scaled
+
 HEADINGS = (
     ("checked", "Select"),
     ("application", "Process"),
@@ -14,6 +16,7 @@ HEADINGS = (
     ("target", "Target"),
     ("status", "Rule status"),
 )
+# Widths at 100% display scaling.
 FIXED_WIDTHS = {"checked": 60, "pid": 60, "sessions": 80, "current": 84, "target": 84}
 FLEXIBLE_MINIMUMS = {"application": 110, "details": 130, "status": 120}
 
@@ -29,9 +32,11 @@ class ProcessTable:
         )
         for column, title in HEADINGS:
             self.tree.heading(column, text=title)
-        for column, width in FIXED_WIDTHS.items():
+        self.fixed_widths = {column: scaled(parent, width) for column, width in FIXED_WIDTHS.items()}
+        self.minimums = {column: scaled(parent, width) for column, width in FLEXIBLE_MINIMUMS.items()}
+        for column, width in self.fixed_widths.items():
             self.tree.column(column, width=width, minwidth=width, anchor="center", stretch=False)
-        for column, minimum in FLEXIBLE_MINIMUMS.items():
+        for column, minimum in self.minimums.items():
             self.tree.column(column, width=minimum, minwidth=minimum, stretch=False)
         self.tree.bind("<Button-1>", on_click)
         self.tree.bind("<Configure>", self.fit_columns, add="+")
@@ -92,19 +97,19 @@ class ProcessTable:
         if available < 100:
             return  # Geometry is not settled yet; the next Configure event retries.
 
-        minimum_total = sum(FIXED_WIDTHS.values()) + sum(FLEXIBLE_MINIMUMS.values())
+        minimum_total = sum(self.fixed_widths.values()) + sum(self.minimums.values())
         if available >= minimum_total:
             remaining = available - minimum_total
             weights = {"application": 1.0, "details": 1.5, "status": 1.1}
             total_weight = sum(weights.values())
-            widths = dict(FIXED_WIDTHS)
+            widths = dict(self.fixed_widths)
             allocated = 0
             for column in ("application", "details"):
                 extra = int(remaining * weights[column] / total_weight)
-                widths[column] = FLEXIBLE_MINIMUMS[column] + extra
+                widths[column] = self.minimums[column] + extra
                 allocated += extra
             widths["status"] = (
-                FLEXIBLE_MINIMUMS["status"] + remaining - allocated
+                self.minimums["status"] + remaining - allocated
             )
             for column, width in widths.items():
                 self.tree.column(column, width=width, stretch=False)
@@ -112,6 +117,6 @@ class ProcessTable:
         else:
             # Preserve readable minimums on unusually narrow displays and let
             # the user reach the remaining columns with the horizontal scrollbar.
-            for column, width in {**FIXED_WIDTHS, **FLEXIBLE_MINIMUMS}.items():
+            for column, width in {**self.fixed_widths, **self.minimums}.items():
                 self.tree.column(column, width=width, stretch=False)
             self.horizontal_scrollbar.grid(row=1, column=0, sticky="ew")
