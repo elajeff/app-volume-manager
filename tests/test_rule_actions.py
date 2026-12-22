@@ -49,6 +49,29 @@ class RuleActionTests(unittest.TestCase):
         self.assertEqual(app.temporary.get(KEY), 20)
         self.assertEqual(session.current_volume, 20)
 
+    def test_a_new_app_rule_replaces_the_temporary_volume(self):
+        session = discord()
+        app = open_window(self, sessions=[session])
+        app.temporary.add(KEY, 20, running_process())
+        app.refresh_list()
+
+        app._save_app_rule(AppRule("Discord.exe", 60))
+
+        self.assertEqual(session.current_volume, 60)
+
+    def test_editing_a_saved_app_rule_replaces_the_temporary_volume_of_a_silent_app(self):
+        app = open_window(self, rules=[AppRule("Discord.exe", 70)])
+        app.temporary.add(KEY, 20, running_process())
+        check_the_only_row(app)
+        app.target_volume_var.set(60)
+        app.apply_to_selected()
+        session = discord()
+        app.backend.sessions = [session]
+
+        app.refresh_list()
+
+        self.assertEqual(session.current_volume, 60)
+
     def test_temporary_target_survives_audio_gap_but_expires_with_process(self):
         app = open_window(self)
         process = running_process()

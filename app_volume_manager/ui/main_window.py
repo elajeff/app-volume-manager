@@ -484,6 +484,8 @@ class VolumeManagerApp:
             self.rules = plan.rules
 
         self.temporary.discard(plan.superseded_keys)
+        for executable in plan.superseded_apps:
+            self.temporary.discard_app(executable)
         for key, process in processes.items():
             self.temporary.add(key, target, process)
 
@@ -554,6 +556,8 @@ class VolumeManagerApp:
         new_rules.sort(key=lambda existing: existing.executable.casefold())
         self.store.save_rules(new_rules)
         self.rules = new_rules
+        if rule.enabled:
+            self.temporary.discard_app(rule.executable)
         if self._scan_sessions():
             self.status_var.set(f"Saved {rule.executable}.")
         else:

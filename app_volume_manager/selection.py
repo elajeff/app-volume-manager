@@ -37,6 +37,10 @@ class TemporaryTargets:
         for key in keys:
             self._entries.pop(key, None)
 
+    def discard_app(self, executable: str) -> None:
+        """Forget every target for an app, so that a new app-wide rule takes over."""
+        self.discard([key for key in self._entries if key[1] == executable.casefold()])
+
     def prune(self) -> dict[TargetKey, int]:
         """Forget targets whose process has exited, and return the remaining ones."""
         live = {}
@@ -68,6 +72,7 @@ class ApplyPlan:
     persistent_count: int
     temporary_starts: dict[TargetKey, float | None]
     superseded_keys: frozenset[TargetKey]
+    superseded_apps: frozenset[str]
 
 
 def plan_apply(
@@ -85,6 +90,7 @@ def plan_apply(
     updated = {rule.key: rule for rule in rules}
     persistent_count = 0
     saved_signatures: set[str] = set()
+    saved_apps: set[str] = set()
     active_rows = [row for row in selected if row.active and row.process_id is not None]
     saved_rows = [row for row in selected if not row.active and row.rule is not None]
 
@@ -102,6 +108,8 @@ def plan_apply(
         persistent_count += 1
         if old_rule.is_process_specific:
             saved_signatures.add(old_rule.process_signature)
+        elif old_rule.enabled:
+            saved_apps.add(old_rule.executable)
 
     running_counts = Counter(
         row.process_signature for row in all_rows.values()
@@ -143,7 +151,7 @@ def plan_apply(
         if row.process_id is not None and row.process_signature in saved_signatures
     )
     new_rules = sorted(updated.values(), key=lambda rule: (rule.executable.casefold(), rule.key))
-    return ApplyPlan(new_rules, persistent_count, temporary_starts, superseded)
+    return ApplyPlan(new_rules, persistent_count, temporary_starts, superseded, frozenset(saved_apps))
 
 
 @dataclass(frozen=True)
