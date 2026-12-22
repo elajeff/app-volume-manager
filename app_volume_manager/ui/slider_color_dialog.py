@@ -30,14 +30,14 @@ class SliderColorDialog:
         original_color: str,
         preference_store: PreferenceStore,
         apply_color: Callable[[str], None],
-        status_var: tk.StringVar,
+        show_message: Callable[[str], None],
     ) -> None:
         self.parent = parent
         self.original_color = normalize_hex_color(original_color)
         self.current_color = self.original_color
         self.preference_store = preference_store
         self.apply_color = apply_color
-        self.status_var = status_var
+        self.show_message = show_message
         self.active_editor: str | None = None
         current_rgb = hex_to_rgb(self.current_color)
         self.hsv = list(colorsys.rgb_to_hsv(*(channel / 255 for channel in current_rgb)))
@@ -302,7 +302,7 @@ class SliderColorDialog:
             messagebox.showerror(APP_NAME, str(exc), parent=self.dialog)
             return
         self.apply_color(color)
-        self.status_var.set(f"Slider color saved ({color}).")
+        self.show_message(f"Slider color saved ({color}).")
         self.dialog.destroy()
 
     def reset_to_default(self) -> None:

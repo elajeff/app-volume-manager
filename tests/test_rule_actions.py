@@ -88,6 +88,17 @@ class RuleActionTests(unittest.TestCase):
             background = app.root.tk.call(f"{popdown}.f.l", "cget", "-background")
             self.assertEqual(str(background), app.colors["field"])
 
+    def test_scans_wait_for_an_action_message_to_be_read(self):
+        app = open_window(self, sessions=[discord()])
+        app._save_app_rule(AppRule("Discord.exe", 60))
+        app.backend.sessions = []
+
+        app._poll_sessions()
+        self.assertEqual(app.status_var.get(), "Saved Discord.exe.")
+
+        app._end_message()
+        self.assertIn("No active audio sessions", app.status_var.get())
+
     def test_temporary_target_survives_audio_gap_but_expires_with_process(self):
         app = open_window(self)
         process = running_process()
