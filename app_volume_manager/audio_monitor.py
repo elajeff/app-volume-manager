@@ -65,8 +65,11 @@ class AudioSessionMonitor:
     def _set_status(self, ready: bool, error: str | None) -> None:
         with self._status_lock:
             changed = self._ready != ready or self._last_error != error
+            new_error = error if error != self._last_error else None
             self._ready = ready
             self._last_error = error
+        if new_error:
+            log.warning("Audio notifications: %s", new_error)
         if changed:
             self._signal_change(DEVICES_CHANGED)
 

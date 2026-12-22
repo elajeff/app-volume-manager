@@ -12,6 +12,8 @@ from app_volume_manager.ui import APP_NAME
 from app_volume_manager.ui.main_window import VolumeManagerApp
 from app_volume_manager.ui.windows_shell import set_app_user_model_id
 
+log = logging.getLogger(__name__)
+
 
 def configure_logging() -> None:
     """Keep a small log of warnings and errors next to the settings file."""
@@ -20,6 +22,17 @@ def configure_logging() -> None:
     handler = RotatingFileHandler(log_path, maxBytes=200_000, backupCount=1, encoding="utf-8", delay=True)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     logging.basicConfig(level=logging.WARNING, handlers=[handler])
+
+
+def log_callback_errors(root: tk.Tk) -> None:
+    """Log errors from buttons and timers. Tk only prints them, and pythonw has no console."""
+    print_error = root.report_callback_exception
+
+    def report(*error) -> None:
+        log.error("Error in a window callback", exc_info=error)
+        print_error(*error)
+
+    root.report_callback_exception = report
 
 
 def main() -> int:
@@ -36,9 +49,13 @@ def main() -> int:
         configure_logging()
         set_app_user_model_id()
         root = tk.Tk()
+        log_callback_errors(root)
         VolumeManagerApp(root, instance, start_minimized=args.minimized)
         root.mainloop()
         return 0
+    except Exception:
+        log.exception("The app stopped because of an error")
+        raise
     finally:
         instance.close()
 
