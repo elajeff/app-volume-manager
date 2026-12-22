@@ -392,7 +392,7 @@ class VolumeManagerApp:
     def _sync_window_visibility(self) -> None:
         if self._closing:
             return
-        visible = self.root.state() == "normal"
+        visible = self.root.state() in ("normal", "zoomed")  # zoomed: maximized
         if visible == self.window_visible:
             return
         self.window_visible = visible
