@@ -63,6 +63,13 @@ class StartupRuntimeTests(unittest.TestCase):
                 finally:
                     close_window(app)
 
+    def test_a_maximized_window_still_counts_as_visible(self):
+        app = open_window(self)
+        app.root.state("zoomed")
+        app.root.update()
+        app._sync_window_visibility()
+        self.assertTrue(app.window_visible)
+
     def test_device_events_make_the_next_sweep_list_devices_again(self):
         app = open_window(self)
         app.window_visible = False
