@@ -48,6 +48,15 @@ class StartupRuntimeTests(unittest.TestCase):
         self.assertIn("broken appearance", app.status_var.get())
         warning.assert_not_called()
 
+    def test_hidden_launch_warns_when_the_rules_cannot_be_loaded(self):
+        store = FakeRuleStore()
+        store.load_rules = Mock(side_effect=SettingsError("broken rules"))
+        with patch(f"{MESSAGEBOX}.showwarning") as warning:
+            app = open_window(self, start_minimized=True, store=store)
+            app.root.update()
+        warning.assert_called_once()
+        self.assertIn("broken rules", warning.call_args.args[1])
+
     def test_notification_failure_immediately_switches_hidden_polling_to_fallback(self):
         for healthy, expected in ((True, 60_000), (False, 5_000)):
             with self.subTest(healthy=healthy):
