@@ -103,10 +103,12 @@ class VolumeManagerApp:
         self.root.bind("<Map>", self._on_visibility_event, add="+")
         self.root.bind("<Unmap>", self._on_visibility_event, add="+")
         startup_errors = []
+        rules_failed = False
         try:
             self.rules = self.store.load_rules()
         except SettingsError as exc:
             startup_errors.append(str(exc))
+            rules_failed = True
 
         # Protect audio before loading appearance assets or constructing the UI.
         try:
@@ -152,7 +154,8 @@ class VolumeManagerApp:
         self._schedule_poll(300)
         if startup_errors:
             self.status_var.set(startup_errors[0])
-            if not start_minimized:
+            # Without rules no volume is applied, so say so even on a hidden start.
+            if rules_failed or not start_minimized:
                 self.root.after(0, lambda: messagebox.showwarning(APP_NAME, "\n\n".join(startup_errors)))
 
     def _set_window_icon(self) -> None:

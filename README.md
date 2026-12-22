@@ -57,7 +57,7 @@ Everything is stored in `%LOCALAPPDATA%\AppVolumeManager\`:
 - `preferences.json`: theme and slider color
 - `app.log`: warnings and errors (up to about 200 KB, with one backup)
 
-If `settings.json` can't be read, the file is left as it is and saving rules is blocked until you repair or rename it and restart the app.
+If `settings.json` can't be read, the file is left as it is and saving rules is blocked until you repair or rename it and restart the app. No saved volumes are applied, so you get a warning even when the app starts hidden at sign-in.
 
 ## Tests
 
