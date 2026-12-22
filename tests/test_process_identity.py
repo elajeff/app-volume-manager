@@ -22,15 +22,15 @@ class ProcessIdentityTests(unittest.TestCase):
         self.assertIn("subtype=audio.mojom.audioservice", utility[0])
         self.assertEqual(utility[1], "Utility: audio.mojom.audioservice")
 
-    def test_ambiguous_or_unavailable_command_lines_are_not_saved_as_a_profile(self):
-        for name, command_line in (
-            ("someapp.exe", ["someapp.exe", "--private-job-id", "abc"]),
-            ("Discord.exe", None),
-        ):
-            with self.subTest(command_line=command_line):
-                signature, role = identify_process_role(name, command_line)
-                self.assertIsNone(signature)
-                self.assertTrue(role)
+    def test_start_arguments_do_not_change_the_main_process(self):
+        plain = identify_process_role("Spotify.exe", ["Spotify.exe"])
+        at_sign_in = identify_process_role("Spotify.exe", ["Spotify.exe", "--autostart", "--minimized"])
+        self.assertEqual(at_sign_in, plain)
+
+    def test_unavailable_command_lines_are_not_saved_as_a_profile(self):
+        signature, role = identify_process_role("Discord.exe", None)
+        self.assertIsNone(signature)
+        self.assertTrue(role)
 
 
 if __name__ == "__main__":

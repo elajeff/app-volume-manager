@@ -57,10 +57,8 @@ def identify_process_role(
         if values.get("sandbox"):
             label += f" ({values['sandbox']})"
     else:
-        # Apps launched with only an executable path have a stable main-process
-        # role. Apps with unrecognized extra arguments cannot be safely profiled.
-        if len(command_line) > 1:
-            return None, "Other process (not safely identifiable)"
+        # Helper processes carry --type. Anything else is the main process, however it
+        # was started (at sign-in, minimized, or opening a file).
         role_key = "main"
         label = "Main process"
 
