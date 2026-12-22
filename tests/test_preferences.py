@@ -28,6 +28,10 @@ class PreferenceStoreTests(unittest.TestCase):
         self.store.save_theme("light")
         self.assertEqual(PreferenceStore(self.path).load_preferences(), ("light", "#AB12CD"))
 
+    def test_a_file_saved_with_a_bom_loads(self):
+        self.path.write_text(json.dumps({"version": 1, "theme": "dark"}), encoding="utf-8-sig")
+        self.assertEqual(self.store.load_preferences()[0], "dark")
+
     def test_invalid_preferences_are_rejected(self):
         for operation, value in (
             (self.store.save_slider_thumb_color, "blue"),

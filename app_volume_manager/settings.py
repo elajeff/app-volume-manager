@@ -56,7 +56,7 @@ class SettingsStore:
             self._load_failed = False
             return []
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(self.path.read_text(encoding="utf-8-sig"))  # some editors add a BOM
             if not isinstance(data, dict) or data.get("version") != 1:
                 raise ValueError("Unsupported settings format.")
             raw_rules = data.get("rules")
@@ -110,7 +110,7 @@ class PreferenceStore:
                 "slider_thumb_color": self.DEFAULT_SLIDER_THUMB_COLOR,
             }
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(self.path.read_text(encoding="utf-8-sig"))
             if not isinstance(data, dict) or data.get("version") != 1:
                 raise ValueError("Unsupported preferences format.")
             if data.get("theme") not in self.THEMES:

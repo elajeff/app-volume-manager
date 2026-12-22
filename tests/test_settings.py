@@ -37,6 +37,10 @@ class SettingsStoreTests(unittest.TestCase):
                     self.store.save_rules([AppRule("Discord.exe", 15)])
                 self.assertEqual(self.path.read_text(encoding="utf-8"), original)
 
+    def test_a_file_saved_with_a_bom_loads(self):
+        self.path.write_text('{"version": 1, "rules": []}', encoding="utf-8-sig")
+        self.assertEqual(self.store.load_rules(), [])
+
     def test_duplicate_rules_are_rejected(self):
         self.path.write_text(
             '{"version": 1, "rules": ['
