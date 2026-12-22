@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, ttk
 from app_volume_manager.rules import AppRule
 from app_volume_manager.settings import SettingsError
 from app_volume_manager.ui import APP_NAME
+from app_volume_manager.ui.theme import scaled
 from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
 
 
@@ -57,7 +58,7 @@ def show_rule_dialog(
         from_=0,
         to=100,
         orient="horizontal",
-        length=330,
+        length=scaled(dialog, 330),
         variable=volume_var,
         command=lambda value: _update_volume_label(volume_var, volume_label_var, value),
         takefocus=True,

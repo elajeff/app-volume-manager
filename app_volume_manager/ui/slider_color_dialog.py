@@ -15,11 +15,13 @@ from app_volume_manager.color_utils import (
 )
 from app_volume_manager.settings import PreferenceStore, SettingsError
 from app_volume_manager.ui import APP_NAME
+from app_volume_manager.ui.theme import scaled
 
 
 class SliderColorDialog:
     """A live color picker; Save persists the preview and Cancel reverts it."""
 
+    # Sizes at 100% display scaling.
     PALETTE_WIDTH = 230
     PALETTE_HEIGHT = 160
     HUE_WIDTH = 18
@@ -47,7 +49,10 @@ class SliderColorDialog:
         # and re-entering the same canvas enables hover previews again.
         self.palette_locked = False
         self.hue_locked = False
-        self.saturations = [x / (self.PALETTE_WIDTH - 1) for x in range(self.PALETTE_WIDTH)]
+        self.palette_width = scaled(parent, self.PALETTE_WIDTH)
+        self.palette_height = scaled(parent, self.PALETTE_HEIGHT)
+        self.hue_width = scaled(parent, self.HUE_WIDTH)
+        self.saturations = [x / (self.palette_width - 1) for x in range(self.palette_width)]
 
         self.dialog = tk.Toplevel(parent)
         self.dialog.title("Customize slider color")
@@ -63,16 +68,16 @@ class SliderColorDialog:
                 "Hover to preview. Click a point to keep its color while moving away; "
                 "leave and re-enter to preview again. Drag to adjust continuously."
             ),
-            wraplength=430,
+            wraplength=scaled(self.dialog, 430),
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
 
         self.palette_canvas = tk.Canvas(
-            frame, width=self.PALETTE_WIDTH, height=self.PALETTE_HEIGHT,
+            frame, width=self.palette_width, height=self.palette_height,
             highlightthickness=1, highlightbackground="#7b8492", bd=0,
         )
         self.palette_canvas.grid(row=1, column=0, sticky="n")
         self.hue_canvas = tk.Canvas(
-            frame, width=self.HUE_WIDTH, height=self.PALETTE_HEIGHT,
+            frame, width=self.hue_width, height=self.palette_height,
             highlightthickness=1, highlightbackground="#7b8492", bd=0,
         )
         self.hue_canvas.grid(row=1, column=1, sticky="n", padx=(7, 14))
@@ -104,12 +109,12 @@ class SliderColorDialog:
         )
         self.swatch.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(10, 0))
 
-        palette_size = (self.PALETTE_WIDTH, self.PALETTE_HEIGHT)
-        shade_steps = bytes(round(255 * (1 - y / (self.PALETTE_HEIGHT - 1))) for y in range(self.PALETTE_HEIGHT))
-        shade_column = Image.frombytes("L", (1, self.PALETTE_HEIGHT), shade_steps)
+        palette_size = (self.palette_width, self.palette_height)
+        shade_steps = bytes(round(255 * (1 - y / (self.palette_height - 1))) for y in range(self.palette_height))
+        shade_column = Image.frombytes("L", (1, self.palette_height), shade_steps)
         self.palette_shading = shade_column.resize(palette_size, Image.Resampling.NEAREST).convert("RGB")
         self.palette_photo = ImageTk.PhotoImage("RGB", size=palette_size, master=self.dialog)
-        self.hue_photo = tk.PhotoImage(master=self.dialog, width=self.HUE_WIDTH, height=self.PALETTE_HEIGHT)
+        self.hue_photo = tk.PhotoImage(master=self.dialog, width=self.hue_width, height=self.palette_height)
         self.palette_canvas.create_image(0, 0, image=self.palette_photo, anchor="nw")
         self.hue_canvas.create_image(0, 0, image=self.hue_photo, anchor="nw")
 
@@ -163,24 +168,24 @@ class SliderColorDialog:
             for saturation in self.saturations
             for channel in colorsys.hsv_to_rgb(hue, saturation, 1)
         )
-        strip = Image.frombytes("RGB", (self.PALETTE_WIDTH, 1), colors)
+        strip = Image.frombytes("RGB", (self.palette_width, 1), colors)
         palette = strip.resize(self.palette_shading.size, Image.Resampling.NEAREST)
         self.palette_photo.paste(ImageChops.multiply(palette, self.palette_shading))
         self.rendered_hue = hue
 
     def draw_hue_strip(self) -> None:
-        for y in range(self.PALETTE_HEIGHT):
-            hue_color = hsv_to_hex(y / (self.PALETTE_HEIGHT - 1), 1.0, 1.0)
+        for y in range(self.palette_height):
+            hue_color = hsv_to_hex(y / (self.palette_height - 1), 1.0, 1.0)
             self.hue_photo.put(
-                "{" + " ".join([hue_color] * self.HUE_WIDTH) + "}", to=(0, y)
+                "{" + " ".join([hue_color] * self.hue_width) + "}", to=(0, y)
             )
 
     def draw_palette_marker(self) -> None:
         """Show the current saturation/value point on the large color square."""
         canvas = self.palette_canvas
         canvas.delete("palette-marker")
-        x = round(self.hsv[1] * (self.PALETTE_WIDTH - 1))
-        y = round((1.0 - self.hsv[2]) * (self.PALETTE_HEIGHT - 1))
+        x = round(self.hsv[1] * (self.palette_width - 1))
+        y = round((1.0 - self.hsv[2]) * (self.palette_height - 1))
         # A dark outline plus a short white center stays visible on most colors.
         canvas.create_line(x - 7, y, x + 7, y, fill="#101010", width=3, tags="palette-marker")
         canvas.create_line(x, y - 7, x, y + 7, fill="#101010", width=3, tags="palette-marker")
@@ -191,12 +196,12 @@ class SliderColorDialog:
         """Keep a high-contrast line at the currently selected hue."""
         canvas = self.hue_canvas
         canvas.delete("hue-marker")
-        y = round((hue % 1.0) * (self.PALETTE_HEIGHT - 1))
+        y = round((hue % 1.0) * (self.palette_height - 1))
         if y > 0:
-            canvas.create_line(0, y - 1, self.HUE_WIDTH, y - 1, fill="#101010", width=1, tags="hue-marker")
-        canvas.create_line(0, y, self.HUE_WIDTH, y, fill="#FFFFFF", width=2, tags="hue-marker")
-        if y < self.PALETTE_HEIGHT - 1:
-            canvas.create_line(0, y + 1, self.HUE_WIDTH, y + 1, fill="#101010", width=1, tags="hue-marker")
+            canvas.create_line(0, y - 1, self.hue_width, y - 1, fill="#101010", width=1, tags="hue-marker")
+        canvas.create_line(0, y, self.hue_width, y, fill="#FFFFFF", width=2, tags="hue-marker")
+        if y < self.palette_height - 1:
+            canvas.create_line(0, y + 1, self.hue_width, y + 1, fill="#101010", width=1, tags="hue-marker")
 
     def update_preview(self, color: str, fields: str = "all", recalculate_hsv: bool = False) -> None:
         self.current_color = normalize_hex_color(color)
@@ -240,10 +245,10 @@ class SliderColorDialog:
 
     def set_palette_point(self, event) -> None:
         """Update the preview to the saturation/value point under the pointer."""
-        x = max(0, min(self.PALETTE_WIDTH - 1, event.x))
-        y = max(0, min(self.PALETTE_HEIGHT - 1, event.y))
-        self.hsv[1] = x / (self.PALETTE_WIDTH - 1)
-        self.hsv[2] = 1.0 - y / (self.PALETTE_HEIGHT - 1)
+        x = max(0, min(self.palette_width - 1, event.x))
+        y = max(0, min(self.palette_height - 1, event.y))
+        self.hsv[1] = x / (self.palette_width - 1)
+        self.hsv[2] = 1.0 - y / (self.palette_height - 1)
         self.active_editor = None
         self.update_preview(hsv_to_hex(*self.hsv))
 
@@ -260,8 +265,8 @@ class SliderColorDialog:
 
     def set_hue_point(self, event) -> None:
         """Update the hue; update_preview redraws the square for it."""
-        y = max(0, min(self.PALETTE_HEIGHT - 1, event.y))
-        self.hsv[0] = y / (self.PALETTE_HEIGHT - 1)
+        y = max(0, min(self.palette_height - 1, event.y))
+        self.hsv[0] = y / (self.palette_height - 1)
         self.active_editor = None
         self.update_preview(hsv_to_hex(*self.hsv))
 

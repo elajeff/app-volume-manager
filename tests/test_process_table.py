@@ -23,6 +23,13 @@ class ProcessTableTests(unittest.TestCase):
     def total_width(self):
         return sum(int(self.table.tree.column(name, "width")) for name, _title in HEADINGS)
 
+    def test_columns_grow_with_display_scaling(self):
+        # Tk keeps the scaling for the whole process, so put it back for the other tests.
+        self.addCleanup(self.root.tk.call, "tk", "scaling", self.root.tk.call("tk", "scaling"))
+        self.root.tk.call("tk", "scaling", 2.0)  # 144 dpi, which is 150%
+        table = ProcessTable(self.root, lambda _event: None)
+        self.assertEqual(table.tree.column("pid", "width"), 90)
+
     def test_wide_window_fills_the_table_without_a_horizontal_scrollbar(self):
         self.resize(1100)
         self.assertEqual(self.total_width(), self.table.tree.winfo_width() - 4)

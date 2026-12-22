@@ -19,6 +19,11 @@ PALETTES = {
 }
 
 
+def scaled(widget: tk.Misc, pixels: int) -> int:
+    """Convert a size chosen at 100% display scaling; Tk scales fonts but not pixels."""
+    return round(pixels * widget.winfo_fpixels("1i") / 96)
+
+
 def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]]:
     """Apply the palette for `theme` to every standard ttk widget.
 
@@ -42,6 +47,8 @@ def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]
         ".", font=("Segoe UI", 9), background=colors["background"],
         foreground=colors["text"],
     )
+    # The clam theme's own sizes, which it doesn't scale.
+    style.configure(".", arrowsize=scaled(root, 14), indicatorsize=scaled(root, 10))
     style.configure("TFrame", background=colors["background"])
     style.configure("TLabel", background=colors["background"], foreground=colors["text"])
     style.configure(
@@ -73,7 +80,7 @@ def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]
     )
     style.configure(
         "Treeview", background=colors["field"], fieldbackground=colors["field"],
-        foreground=colors["text"], rowheight=27, bordercolor=colors["border"],
+        foreground=colors["text"], rowheight=scaled(root, 27), bordercolor=colors["border"],
     )
     style.map(
         "Treeview", background=[("selected", colors["selected"])],
@@ -140,7 +147,7 @@ def configure_volume_slider(style: ttk.Style, colors: dict[str, str], slider_col
         darkcolor=slider_color,
         focuscolor=slider_color,
         borderwidth=0,
-        sliderlength=22,
+        sliderlength=scaled(style.master, 22),
         sliderthickness=16,
         # A flat thumb avoids the light/dark bevel spots drawn by the
         # classic raised style, making the slider look like a single solid fill.
