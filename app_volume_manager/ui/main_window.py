@@ -42,6 +42,7 @@ from app_volume_manager.volume_service import VolumeRuleEngine
 
 AUDIO_EVENT_CHECK_MS = 50
 STARTUP_CHECK_DELAY_MS = 60_000
+MESSAGE_MS = 8_000
 
 
 def resource_path(relative_path: str) -> Path:
@@ -89,6 +90,8 @@ class VolumeManagerApp:
         self.tray_icon = None
         self._closing = False
         self.audio_ready = False
+        self._scan_status = "Searching for Windows audio sessions…"
+        self._message_after_id = None
         self.window_icon = None
         self.window_visible = True
         self._poll_after_id = None
@@ -159,7 +162,7 @@ class VolumeManagerApp:
         )
         self._schedule_poll(300)
         if startup_errors:
-            self.status_var.set(startup_errors[0])
+            self._show_message(startup_errors[0])
             # Without rules no volume is applied, so say so even on a hidden start.
             if rules_failed or not start_minimized:
                 self.root.after(0, lambda: messagebox.showwarning(APP_NAME, "\n\n".join(startup_errors)))
@@ -203,7 +206,7 @@ class VolumeManagerApp:
             return
         self._apply_theme(requested)
         color_dropdown_list(self.theme_picker, self.colors)
-        self.status_var.set(f"{requested.title()} appearance saved.")
+        self._show_message(f"{requested.title()} appearance saved.")
 
     def _build_ui(self) -> None:
         outer = ttk.Frame(self.root, padding=14)
@@ -333,7 +336,7 @@ class VolumeManagerApp:
         ).grid(
             row=0, column=1, sticky="w", padx=(8, 0)
         )
-        self.status_var = tk.StringVar(value="Searching for Windows audio sessions…")
+        self.status_var = tk.StringVar(value=self._scan_status)
         self.status_label = ttk.Label(
             footer, textvariable=self.status_var, wraplength=560, justify="right", anchor="e"
         )
@@ -351,6 +354,22 @@ class VolumeManagerApp:
         available = max(180, self.root.winfo_width() - 390)
         self.status_label.configure(wraplength=min(560, available))
 
+    def _show_message(self, text: str) -> None:
+        """Show the result of an action long enough to read, then the scan status again."""
+        if self._message_after_id is not None:
+            self.root.after_cancel(self._message_after_id)
+        self.status_var.set(text)
+        self._message_after_id = self.root.after(MESSAGE_MS, self._end_message)
+
+    def _end_message(self) -> None:
+        self._message_after_id = None
+        self.status_var.set(self._scan_status)
+
+    def _set_scan_status(self, text: str) -> None:
+        self._scan_status = text
+        if self._message_after_id is None:
+            self.status_var.set(text)
+
     def _start_tray_icon(self) -> None:
         try:
             self.tray_icon = self._tray_factory(
@@ -363,7 +382,7 @@ class VolumeManagerApp:
         except Exception as exc:
             # The main window still works if the tray library can't initialize.
             self.tray_icon = None
-            self.status_var.set(f"System tray unavailable: {exc}")
+            self._show_message(f"System tray unavailable: {exc}")
 
     def _tray_show(self, _icon, _item) -> None:
         self.root.after(0, self.show_window)
@@ -449,7 +468,7 @@ class VolumeManagerApp:
             self.slider_thumb_color,
             self.preference_store,
             self._set_slider_thumb_color,
-            self.status_var,
+            self._show_message,
         ).show()
 
     def _selected_rows(self) -> list[ProcessRow]:
@@ -501,20 +520,20 @@ class VolumeManagerApp:
 
         if not self._scan_sessions():
             if persistent_count:
-                self.status_var.set(f"Saved {persistent_count} rule(s). {self.status_var.get()}")
+                self._show_message(f"Saved {persistent_count} rule(s). {self._scan_status}")
             return
         if persistent_count and temporary_count:
-            self.status_var.set(
+            self._show_message(
                 f"Saved {persistent_count} rule(s); set temporary volumes for "
                 f"{temporary_count} selected process instance(s) that can't be matched safely after restart."
             )
         elif persistent_count:
-            self.status_var.set(
+            self._show_message(
                 f"Saved {persistent_count} rule(s). Process profiles match the same executable profile "
                 "after restart; app rules affect every matching process."
             )
         elif temporary_count:
-            self.status_var.set(
+            self._show_message(
                 f"Set a temporary target of {target}% for {temporary_count} checked process instance(s). "
                 "Use Add rule for app for a persistent rule when a process profile can't be identified."
             )
@@ -547,7 +566,7 @@ class VolumeManagerApp:
         self.rules = new_rules
         self.temporary.discard(plan.temporary_keys)
         self._refresh_table()
-        self.status_var.set(
+        self._show_message(
             f"Removed {len(remove_keys)} saved rule(s) and {len(plan.temporary_keys)} temporary target(s). "
             "Current volumes are not reset."
         )
@@ -569,9 +588,9 @@ class VolumeManagerApp:
         if rule.enabled:
             self.temporary.discard_app(rule.executable)
         if self._scan_sessions():
-            self.status_var.set(f"Saved {rule.executable}.")
+            self._show_message(f"Saved {rule.executable}.")
         else:
-            self.status_var.set(f"Saved {rule.executable}. {self.status_var.get()}")
+            self._show_message(f"Saved {rule.executable}. {self._scan_status}")
 
     def _update_startup_status(self) -> None:
         self.startup_status_var.set(
@@ -619,7 +638,7 @@ class VolumeManagerApp:
         self.startup_var.set(self._startup_enabled)
         self._update_startup_status()
         if error is not None:
-            self.status_var.set(f"Windows startup setting failed: {error}")
+            self._show_message(f"Windows startup setting failed: {error}")
             if self.window_visible:
                 messagebox.showerror(APP_NAME, f"Could not update Windows startup setting:\n{error}")
 
@@ -633,6 +652,7 @@ class VolumeManagerApp:
 
     def reapply_now(self) -> None:
         self._scan_sessions(force=True)
+        self._show_message(self._scan_status)
 
     def _schedule_poll(self, delay_ms: int) -> None:
         if self._closing:
@@ -685,6 +705,7 @@ class VolumeManagerApp:
     def refresh_list(self) -> None:
         self.backend.invalidate_devices()
         self._scan_sessions()
+        self._show_message(self._scan_status)
 
     def _scan_sessions(
         self, force: bool = False, update_table: bool | None = None
@@ -698,7 +719,7 @@ class VolumeManagerApp:
                 self.backend.initialize()
                 self.audio_ready = True
             except AudioBackendError as exc:
-                self.status_var.set(f"Audio monitoring unavailable; retrying: {exc}")
+                self._set_scan_status(f"Audio monitoring unavailable; retrying: {exc}")
                 if update_table:
                     self._refresh_table()
                 return False
@@ -716,30 +737,30 @@ class VolumeManagerApp:
                 for session in self.last_sessions
             })
             if result.errors:
-                self.status_var.set(
+                self._set_scan_status(
                     f"Could not set {len(result.errors)} audio session(s); will retry automatically."
                 )
             elif result.applied_count:
-                self.status_var.set(
+                self._set_scan_status(
                     f"Applied {result.applied_count} volume rule(s). Found {process_count} process(es) with audio."
                 )
             elif not self.last_sessions:
-                self.status_var.set(
+                self._set_scan_status(
                     "No active audio sessions found. Start an app and play audio; this list refreshes automatically."
                 )
             else:
-                self.status_var.set(
+                self._set_scan_status(
                     f"Found {process_count} process(es) with audio across {len(self.last_sessions)} session(s)."
                 )
             warnings = self.backend.last_warnings
             if warnings and not result.errors:
-                self.status_var.set(
+                self._set_scan_status(
                     f"Found {process_count} process(es) with audio; {len(warnings)} device warning(s). "
                     "Some non-default outputs may be missing."
                 )
             succeeded = not result.errors and not warnings
         except Exception as exc:
-            self.status_var.set(f"Audio scan failed; will retry: {exc}")
+            self._set_scan_status(f"Audio scan failed; will retry: {exc}")
         if update_table:
             self._refresh_table()
         return succeeded
@@ -787,7 +808,9 @@ class VolumeManagerApp:
         if self._closing:
             return
         self._closing = True
-        for callback_id in (self._poll_after_id, self._audio_event_after_id, self._startup_check_after_id):
+        for callback_id in (
+            self._poll_after_id, self._audio_event_after_id, self._startup_check_after_id, self._message_after_id,
+        ):
             if callback_id is not None:
                 self.root.after_cancel(callback_id)
         self.audio_monitor.stop()

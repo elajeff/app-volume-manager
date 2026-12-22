@@ -86,7 +86,6 @@ class SliderColorPickerInteractionTests(unittest.TestCase):
                 self.assertEqual(app.slider_thumb_color, "#1677FF")
                 save_button = next(button for button in buttons if button.cget("text") == "Save color")
                 save_button.invoke()
-                # The 300 ms session poll can overwrite the status once control returns to the loop.
                 self.assertIn("saved", app.status_var.get().casefold())
             except BaseException as exc:
                 callback_errors.append(exc)
