@@ -95,20 +95,20 @@ def plan_apply(
     saved_rows = [row for row in selected if not row.active and row.rule is not None]
 
     # Editing a saved row preserves whether its rule targets the whole app
-    # or a repeatable process profile.
+    # or a repeatable process profile, and switches a disabled rule back on.
     for row in saved_rows:
         old_rule = row.rule
         updated[old_rule.key] = AppRule(
             old_rule.executable,
             target,
-            old_rule.enabled,
+            True,
             process_signature=old_rule.process_signature,
             process_role=old_rule.process_role,
         )
         persistent_count += 1
         if old_rule.is_process_specific:
             saved_signatures.add(old_rule.process_signature)
-        elif old_rule.enabled:
+        else:
             saved_apps.add(old_rule.executable)
 
     running_counts = Counter(

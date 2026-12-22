@@ -18,11 +18,11 @@ def by_id(*rows):
 
 
 class PlanApplyTests(unittest.TestCase):
-    def test_saved_row_keeps_its_scope_and_enabled_flag(self):
+    def test_saved_row_keeps_its_scope_and_is_switched_on(self):
         rule = AppRule("Discord.exe", 70, enabled=False, process_signature="discord.exe|main", process_role="Main")
         row = ProcessRow("rule:x", "Discord.exe", None, 0, (), rule, False, process_signature=rule.process_signature)
         plan = plan_apply([row], by_id(row), [rule], 25, Mock())
-        self.assertEqual(plan.rules, [AppRule("Discord.exe", 25, False, "discord.exe|main", "Main")])
+        self.assertEqual(plan.rules, [AppRule("Discord.exe", 25, True, "discord.exe|main", "Main")])
         self.assertEqual(plan.persistent_count, 1)
         self.assertEqual(plan.temporary_starts, {})
 
