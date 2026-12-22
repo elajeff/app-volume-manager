@@ -1,5 +1,6 @@
 """The main window: ties the audio backend, saved rules and the Tk widgets together."""
 
+import logging
 import os
 import queue
 import sys
@@ -39,6 +40,8 @@ from app_volume_manager.ui.theme import (
 from app_volume_manager.ui.tray import start_tray_icon
 from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
 from app_volume_manager.volume_service import VolumeRuleEngine
+
+log = logging.getLogger(__name__)
 
 AUDIO_EVENT_CHECK_MS = 50
 STARTUP_CHECK_DELAY_MS = 60_000
@@ -92,6 +95,7 @@ class VolumeManagerApp:
         self.audio_ready = False
         self._scan_status = "Searching for Windows audio sessions…"
         self._message_after_id = None
+        self._logged_scan_problem = None
         self.window_icon = None
         self.window_visible = True
         self._poll_after_id = None
@@ -161,6 +165,8 @@ class VolumeManagerApp:
             AUDIO_EVENT_CHECK_MS, self._process_audio_events
         )
         self._schedule_poll(300)
+        for error in startup_errors:
+            log.error("Startup: %s", error)
         if startup_errors:
             self._show_message(startup_errors[0])
             # Without rules no volume is applied, so say so even on a hidden start.
@@ -382,6 +388,7 @@ class VolumeManagerApp:
         except Exception as exc:
             # The main window still works if the tray library can't initialize.
             self.tray_icon = None
+            log.exception("System tray unavailable")
             self._show_message(f"System tray unavailable: {exc}")
 
     def _tray_show(self, _icon, _item) -> None:
@@ -638,6 +645,7 @@ class VolumeManagerApp:
         self.startup_var.set(self._startup_enabled)
         self._update_startup_status()
         if error is not None:
+            log.error("Windows startup setting failed: %s", error)
             self._show_message(f"Windows startup setting failed: {error}")
             if self.window_visible:
                 messagebox.showerror(APP_NAME, f"Could not update Windows startup setting:\n{error}")
@@ -719,6 +727,7 @@ class VolumeManagerApp:
                 self.backend.initialize()
                 self.audio_ready = True
             except AudioBackendError as exc:
+                self._log_scan_problem(str(exc))
                 self._set_scan_status(f"Audio monitoring unavailable; retrying: {exc}")
                 if update_table:
                     self._refresh_table()
@@ -759,11 +768,19 @@ class VolumeManagerApp:
                     "Some non-default outputs may be missing."
                 )
             succeeded = not result.errors and not warnings
+            self._log_scan_problem(" | ".join([*result.errors, *warnings]))
         except Exception as exc:
+            self._log_scan_problem(str(exc))
             self._set_scan_status(f"Audio scan failed; will retry: {exc}")
         if update_table:
             self._refresh_table()
         return succeeded
+
+    def _log_scan_problem(self, problem: str) -> None:
+        # Scans repeat every few seconds, so log a problem only when it changes.
+        if problem and problem != self._logged_scan_problem:
+            log.warning("Audio scan: %s", problem)
+        self._logged_scan_problem = problem
 
     def _row_values(self, row: ProcessRow) -> tuple[str, ...]:
         temporary_target = self.temporary.get(target_key(row)) if row.active and row.process_id is not None else None
