@@ -4,16 +4,9 @@ cd /d "%~dp0"
 
 if exist ".venv\Scripts\python.exe" goto :dependencies
 
-where py >nul 2>&1
-if errorlevel 1 (
-    echo Python Launcher not found. Install Python 3.13 64-bit from https://www.python.org/downloads/windows/
-    pause
-    exit /b 1
-)
-
 py -3.13 --version >nul 2>&1
 if errorlevel 1 (
-    echo Python 3.13 was not found. Install Python 3.13 64-bit, then run this file again.
+    echo Python 3.13 64-bit is required. Install it from https://www.python.org/downloads/windows/ and run this file again.
     pause
     exit /b 1
 )
@@ -40,10 +33,6 @@ if errorlevel 1 (
     copy /y requirements.txt ".venv\requirements.installed" >nul
 )
 
-if not exist ".venv\Scripts\pythonw.exe" (
-    echo pythonw.exe was not found in the virtual environment. Try run-console.bat for details.
-    goto :failed
-)
 start "" ".venv\Scripts\pythonw.exe" app.py %*
 exit /b 0
 
