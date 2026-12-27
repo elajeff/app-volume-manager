@@ -12,15 +12,13 @@ class _Volume:
     def __init__(self, value=0.35):
         self.value = value
         self.set_values = []
-        self.contexts = []
 
     def GetMasterVolume(self):
         return self.value
 
-    def SetMasterVolume(self, value, context):
+    def SetMasterVolume(self, value, _context):
         self.value = value
         self.set_values.append(value)
-        self.contexts.append(context)
 
 
 class _Process:
@@ -125,20 +123,7 @@ class AudioBackendTests(unittest.TestCase):
 
     def test_enumerates_sessions_from_all_devices_without_fallback(self):
         session = _Session(pid=555, cmdline=["Discord.exe"])
-        class SessionEnumerator:
-            def GetCount(self):
-                return 1
-            def GetSession(self, _index):
-                return session
-        class Manager:
-            def GetSessionEnumerator(self):
-                return SessionEnumerator()
-        device = _Device()
-        device.AudioSessionManager = Manager()
-        modules = self.fake_pycaw([device], [session])
-        backend = WindowsAudioBackend()
-        with patch.dict(sys.modules, modules):
-            result = backend.get_sessions()
+        result = self.sweep(WindowsAudioBackend(), [session])
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0].process_id, 555)
         self.assertEqual(result[0].device_name, "Test Speakers")
@@ -147,7 +132,7 @@ class AudioBackendTests(unittest.TestCase):
     def test_no_fallback_when_devices_list_but_have_no_sessions(self):
         modules = self.fake_pycaw([_Device()], [_Session(pid=9)])
         backend = WindowsAudioBackend()
-        with patch("sys.platform", "win32"), patch.dict(sys.modules, modules):
+        with patch.dict(sys.modules, modules):
             self.assertEqual(backend.get_sessions(), [])
 
     def sweep(self, backend, sessions):

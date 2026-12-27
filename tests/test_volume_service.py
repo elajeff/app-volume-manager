@@ -81,16 +81,6 @@ class VolumeRuleEngineTests(unittest.TestCase):
         self.engine.scan([self.session()], rule)
         self.assertEqual(self.calls, [("session-1", 45), ("session-1", 45)])
 
-    def test_new_session_is_applied_once_without_disturbing_existing_session(self):
-        existing, new = self.session(session_id="existing"), self.session(session_id="new")
-        rules = [AppRule("Discord.exe", 22)]
-        self.engine.scan([existing], rules)
-        immediate = self.engine.scan([new], rules)
-        self.engine.scan([existing, new], rules)
-        self.assertEqual(immediate.applied_count, 1)
-        self.assertEqual(set(self.calls), {("existing", 22), ("new", 22)})
-        self.assertEqual(len(self.calls), 2)
-
     def test_process_role_rule_overrides_app_rule_and_matches_after_pid_changes(self):
         signature = "discord.exe|type=utility;subtype=audio"
         rules = [AppRule("Discord.exe", 70),

@@ -17,14 +17,13 @@ class StartupTests(unittest.TestCase):
 
     def test_enable_disable_and_failed_registration_preserve_legacy_when_needed(self):
         for enabled in (True, False):
-            with self.subTest(enabled=enabled), patch.object(startup.os, "name", "nt"), \
+            with self.subTest(enabled=enabled), \
                  patch.object(startup, "_run_task_command") as run, \
                  patch.object(startup, "_remove_legacy") as remove:
                 startup.set_startup_enabled(enabled)
                 run.assert_called_once_with("enable" if enabled else "disable")
                 remove.assert_called_once_with()
-        with patch.object(startup.os, "name", "nt"), \
-             patch.object(startup, "_run_task_command", side_effect=OSError("Access denied")), \
+        with patch.object(startup, "_run_task_command", side_effect=OSError("Access denied")), \
              patch.object(startup, "_remove_legacy") as remove:
             with self.assertRaisesRegex(OSError, "Access denied"):
                 startup.set_startup_enabled(True)
@@ -72,7 +71,7 @@ class StartupTests(unittest.TestCase):
             (False, "false", False, ["query"]),
         )
         for legacy, state, expected, commands in cases:
-            with self.subTest(legacy=legacy, state=state), patch.object(startup.os, "name", "nt"), \
+            with self.subTest(legacy=legacy, state=state), \
                  patch.object(startup, "_legacy_enabled", return_value=legacy), \
                  patch.object(startup, "set_startup_enabled") as register, \
                  patch.object(startup, "_run_task_command", return_value=state) as run:

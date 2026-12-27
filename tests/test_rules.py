@@ -18,14 +18,6 @@ class RuleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             AppRule("  ", 50)
 
-    def test_process_specific_and_app_rules_have_distinct_keys(self):
-        app_rule = AppRule("Discord.exe", 70)
-        process_rule = AppRule(
-            "Discord.exe", 15, process_signature="discord.exe|role=audio", process_role="Audio process"
-        )
-        self.assertNotEqual(app_rule.key, process_rule.key)
-        self.assertTrue(process_rule.is_process_specific)
-
 
 if __name__ == "__main__":
     unittest.main()

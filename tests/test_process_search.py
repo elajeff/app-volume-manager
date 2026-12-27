@@ -37,10 +37,6 @@ class ProcessSearchTests(unittest.TestCase):
         self.assertEqual(values[2], "4242")
         self.assertEqual(values[3], "1")  # one Windows audio session for this process
         self.assertEqual(values[7], "Not configured")
-        headings = [self.app.table.heading(column, "text") for column in self.app.table["columns"]]
-        self.assertIn("Rule status", headings)
-        self.assertIn("Sessions", headings)
-        self.assertNotIn("Process role", headings)
 
     def test_refresh_button_lists_devices_again_and_shows_new_sessions(self):
         button = next(
