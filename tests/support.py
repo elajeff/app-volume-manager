@@ -1,7 +1,6 @@
 """Build a real main window with fake Windows collaborators for the GUI tests."""
 
 import tkinter as tk
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -33,7 +32,6 @@ class FakeRuleStore:
         self.rules = list(rules)
         self.saved = []
         self.error = None
-        self.path = Path("settings.json")
 
     def load_rules(self):
         return list(self.rules)
