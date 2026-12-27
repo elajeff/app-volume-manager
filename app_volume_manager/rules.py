@@ -41,8 +41,8 @@ class AppRule:
             if not isinstance(signature, str) or not signature.strip():
                 raise ValueError("Process-specific rules require a valid process signature.")
             object.__setattr__(self, "process_signature", signature.strip().casefold())
-            if self.process_role is not None and not isinstance(self.process_role, str):
-                raise ValueError("Process role must be text.")
+        if self.process_role is not None and not isinstance(self.process_role, str):
+            raise ValueError("Process role must be text.")
 
     @property
     def key(self) -> str:
