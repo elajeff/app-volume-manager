@@ -41,6 +41,13 @@ class SettingsStoreTests(unittest.TestCase):
         self.path.write_text('{"version": 1, "rules": []}', encoding="utf-8-sig")
         self.assertEqual(self.store.load_rules(), [])
 
+    def test_an_app_rule_with_a_role_that_is_not_text_is_rejected(self):
+        self.path.write_text(
+            '{"version": 1, "rules": [{"executable": "a.exe", "volume": 1, "process_role": 5}]}', encoding="utf-8",
+        )
+        with self.assertRaisesRegex(SettingsError, "Process role must be text"):
+            self.store.load_rules()
+
     def test_duplicate_rules_are_rejected(self):
         self.path.write_text(
             '{"version": 1, "rules": ['
