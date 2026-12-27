@@ -43,10 +43,9 @@ def show_rule_dialog(
     ttk.Label(frame, text="Or choose a detected executable").grid(
         row=2, column=0, columnspan=2, sticky="w", pady=(6, 0)
     )
-    detected_var = tk.StringVar(value="")
-    detected = ttk.Combobox(frame, textvariable=detected_var, values=detected_names, width=35, state="readonly")
+    detected = ttk.Combobox(frame, values=detected_names, width=35, state="readonly")
     detected.grid(row=3, column=0, sticky="ew", pady=(4, 4))
-    detected.bind("<<ComboboxSelected>>", lambda _event: name_var.set(detected_var.get()))
+    detected.bind("<<ComboboxSelected>>", lambda _event: name_var.set(detected.get()))
 
     volume_var = tk.DoubleVar(value=initial_volume)
     volume_label_var = tk.StringVar(value=f"Target volume: {int(volume_var.get())}%")

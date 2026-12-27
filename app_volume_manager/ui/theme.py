@@ -6,13 +6,13 @@ from tkinter import ttk
 PALETTES = {
     "light": {
         "background": "#f3f5f8", "panel": "#ffffff", "text": "#202938",
-        "muted": "#5d6878", "field": "#ffffff", "border": "#d4dce7",
+        "field": "#ffffff", "border": "#d4dce7",
         "selected": "#d8e8ff", "heading": "#e8edf4",
         "trough": "#d9e0e9",
     },
     "dark": {
         "background": "#171a21", "panel": "#222733", "text": "#e8edf5",
-        "muted": "#b1bbcb", "field": "#1c212b", "border": "#3b4555",
+        "field": "#1c212b", "border": "#3b4555",
         "selected": "#344c70", "heading": "#2b3240",
         "trough": "#3b4555",
     },
@@ -33,11 +33,7 @@ def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]
     colors = PALETTES[theme]
     root.configure(background=colors["background"])
     style = ttk.Style(root)
-    try:
-        if "clam" in style.theme_names():
-            style.theme_use("clam")
-    except tk.TclError:
-        pass
+    style.theme_use("clam")
 
     # A combobox's drop-down list is a plain Tk listbox, which ttk styles don't reach.
     for option, color in _list_colors(colors).items():
@@ -49,18 +45,11 @@ def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]
     )
     # The clam theme's own sizes, which it doesn't scale.
     style.configure(".", arrowsize=scaled(root, 14), indicatorsize=scaled(root, 10))
-    style.configure("TFrame", background=colors["background"])
-    style.configure("TLabel", background=colors["background"], foreground=colors["text"])
     style.configure(
         "TButton", padding=(10, 5), background=colors["panel"],
         foreground=colors["text"], bordercolor=colors["border"],
     )
-    style.map(
-        "TButton",
-        background=[("disabled", colors["background"]), ("active", colors["heading"])],
-        foreground=[("disabled", colors["muted"])],
-    )
-    style.configure("TCheckbutton", background=colors["background"], foreground=colors["text"])
+    style.map("TButton", background=[("active", colors["heading"])])
     style.map("TCheckbutton", background=[("active", colors["background"])])
     style.configure(
         "TEntry", fieldbackground=colors["field"], foreground=colors["text"],
@@ -91,10 +80,6 @@ def apply_base_theme(root: tk.Tk, theme: str) -> tuple[ttk.Style, dict[str, str]
         relief="flat", padding=(6, 6),
     )
     style.map("Treeview.Heading", background=[("active", colors["panel"])])
-    style.configure(
-        "Horizontal.TScale", background=colors["background"],
-        troughcolor=colors["trough"],
-    )
     return style, colors
 
 
