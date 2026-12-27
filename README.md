@@ -31,7 +31,7 @@ Only one copy runs at a time. Starting it again brings up the existing window.
 ## Using it
 
 - An app shows up in the list once Windows creates an audio session for it, which usually happens when it first plays sound. **Refresh list** rescans.
-- Click rows to tick them, set **Volume for selected**, then **Apply to selected**. If the app can be identified reliably, this saves a rule; otherwise the volume applies until that process exits. Applying to a disabled rule switches it back on.
+- Click rows to tick them, set **Volume for selected**, then **Apply to selected**. If the app can be identified reliably, this saves a rule; otherwise the volume applies until that process exits. If a disabled rule is waiting for its app to start, applying to its row switches it back on.
 - **Add rule for app…** saves a rule for every process of one executable, whether or not it's running.
 - **Remove selected** deletes the saved rules and temporary volumes of the ticked rows. It doesn't change the current volume.
 - **Search processes** filters by name, PID, device, role or rule. Ticked rows stay ticked while hidden by the search.
@@ -92,8 +92,6 @@ Keep the whole `App Volume Manager` folder together when copying it elsewhere.
 - `app_volume_manager/single_instance.py`: keeps a single copy running.
 - `app_volume_manager/ui/`: the main window, process table, dialogs, theme, tray icon and Win32 window calls.
 - `assets/`: icons. `tests/`: the test suite.
-
-The app controls per-app audio sessions, not the Windows master volume.
 
 ## License
 
