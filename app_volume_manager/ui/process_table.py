@@ -89,10 +89,8 @@ class ProcessTable:
         else:
             self.vertical_scrollbar.grid(row=0, column=1, sticky="ns")
 
-    def fit_columns(self, event=None) -> None:
+    def fit_columns(self, _event=None) -> None:
         """Fit the process columns to the current width, scrolling only if needed."""
-        if event is not None and event.widget is not self.tree:
-            return
         available = self.tree.winfo_width() - 4
         if available < 100:
             return  # Geometry is not settled yet; the next Configure event retries.

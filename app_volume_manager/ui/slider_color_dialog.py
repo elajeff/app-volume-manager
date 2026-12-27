@@ -176,9 +176,7 @@ class SliderColorDialog:
     def draw_hue_strip(self) -> None:
         for y in range(self.palette_height):
             hue_color = hsv_to_hex(y / (self.palette_height - 1), 1.0, 1.0)
-            self.hue_photo.put(
-                "{" + " ".join([hue_color] * self.hue_width) + "}", to=(0, y)
-            )
+            self.hue_photo.put(hue_color, to=(0, y, self.hue_width, y + 1))
 
     def draw_palette_marker(self) -> None:
         """Show the current saturation/value point on the large color square."""
@@ -197,8 +195,7 @@ class SliderColorDialog:
         canvas = self.hue_canvas
         canvas.delete("hue-marker")
         y = round(hue * (self.palette_height - 1))
-        if y > 0:
-            canvas.create_line(0, y - 1, self.hue_width, y - 1, fill="#101010", width=1, tags="hue-marker")
+        canvas.create_line(0, y - 1, self.hue_width, y - 1, fill="#101010", width=1, tags="hue-marker")
         canvas.create_line(0, y, self.hue_width, y, fill="#FFFFFF", width=2, tags="hue-marker")
         if y < self.palette_height - 1:
             canvas.create_line(0, y + 1, self.hue_width, y + 1, fill="#101010", width=1, tags="hue-marker")

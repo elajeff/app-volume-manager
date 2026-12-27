@@ -14,7 +14,6 @@ import psutil
 from app_volume_manager import startup as windows_startup
 from app_volume_manager.audio_backend import AudioBackendError, WindowsAudioBackend
 from app_volume_manager.audio_monitor import DEVICES_CHANGED, AudioSessionMonitor, refresh_interval_ms
-from app_volume_manager.color_utils import normalize_hex_color
 from app_volume_manager.process_list import ProcessRow, build_process_rows, row_matches_search, row_values
 from app_volume_manager.rules import AppRule
 from app_volume_manager.selection import (
@@ -63,7 +62,6 @@ class VolumeManagerApp:
         start_minimized: bool = False,
         *,
         backend=None,
-        engine=None,
         store=None,
         preference_store=None,
         monitor_factory=AudioSessionMonitor,
@@ -82,7 +80,7 @@ class VolumeManagerApp:
         self.theme = "light"
         self.slider_thumb_color = PreferenceStore.DEFAULT_SLIDER_THUMB_COLOR
         self.backend = backend if backend is not None else WindowsAudioBackend()
-        self.engine = engine if engine is not None else VolumeRuleEngine()
+        self.engine = VolumeRuleEngine()
         self.rules: list[AppRule] = []
         self.last_sessions = []
         self.checked_rows: set[str] = set()
@@ -97,7 +95,6 @@ class VolumeManagerApp:
         self._scan_status = "Searching for Windows audio sessions…"
         self._message_after_id = None
         self._logged_scan_problem = None
-        self.window_icon = None
         self.window_visible = True
         self._poll_after_id = None
         self._audio_event_after_id = None
@@ -144,8 +141,6 @@ class VolumeManagerApp:
             self.theme, self.slider_thumb_color = self.preference_store.load_preferences()
         except SettingsError as exc:
             startup_errors.append(str(exc))
-            self.theme = "light"
-            self.slider_thumb_color = PreferenceStore.DEFAULT_SLIDER_THUMB_COLOR
 
         self._set_window_icon()
         self._apply_theme(self.theme)
@@ -200,7 +195,7 @@ class VolumeManagerApp:
 
     def _set_slider_thumb_color(self, color: str) -> None:
         """Update the visible slider; persistence is handled separately."""
-        self.slider_thumb_color = normalize_hex_color(color)
+        self.slider_thumb_color = color
         self._update_slider_styles()
 
     def change_theme(self, _event=None) -> None:
@@ -297,7 +292,6 @@ class VolumeManagerApp:
         )
         self.volume_scale.grid(row=0, column=1, sticky="ew", padx=(12, 0))
         bind_thumb_only(self.volume_scale)
-        self.volume_scale.state(["disabled"])
         ttk.Button(
             volume_frame, text="Slider color…", command=self.edit_slider_thumb_color
         ).grid(row=0, column=2, sticky="e", padx=(10, 0))
@@ -382,24 +376,15 @@ class VolumeManagerApp:
             self.tray_icon = self._tray_factory(
                 APP_NAME,
                 resource_path("assets/app-icon.png"),
-                self._tray_show,
-                self._tray_reapply,
-                self._tray_exit,
+                lambda: self.root.after(0, self.show_window),
+                lambda: self.root.after(0, self.reapply_now),
+                lambda: self.root.after(0, self.close),
             )
         except Exception as exc:
             # The main window still works if the tray library can't initialize.
             self.tray_icon = None
             log.exception("System tray unavailable")
             self._show_message(f"System tray unavailable: {exc}")
-
-    def _tray_show(self, _icon, _item) -> None:
-        self.root.after(0, self.show_window)
-
-    def _tray_reapply(self, _icon, _item) -> None:
-        self.root.after(0, self.reapply_now)
-
-    def _tray_exit(self, _icon, _item) -> None:
-        self.root.after(0, self.close)
 
     def show_window(self) -> None:
         self.root.deiconify()
@@ -408,10 +393,7 @@ class VolumeManagerApp:
         self._check_startup_once()
         self._scan_sessions(update_table=True)
         self._reschedule_poll()
-        try:
-            self.root.focus_force()
-        except tk.TclError:
-            pass
+        self.root.focus_force()
 
     def hide_to_tray(self) -> None:
         if self.tray_icon is None:
@@ -600,11 +582,6 @@ class VolumeManagerApp:
         else:
             self._show_message(f"Saved {rule.executable}. {self._scan_status}")
 
-    def _update_startup_status(self) -> None:
-        self.startup_status_var.set(
-            "Starts when you sign in" if self.startup_var.get() else "Not enabled"
-        )
-
     def _check_startup_once(self) -> None:
         if self._startup_checked or self._closing:
             return
@@ -644,7 +621,7 @@ class VolumeManagerApp:
         if error is None:
             self._startup_enabled = enabled
         self.startup_var.set(self._startup_enabled)
-        self._update_startup_status()
+        self.startup_status_var.set("Starts when you sign in" if self._startup_enabled else "Not enabled")
         if error is not None:
             log.error("Windows startup setting failed: %s", error)
             self._show_message(f"Windows startup setting failed: {error}")
@@ -667,10 +644,7 @@ class VolumeManagerApp:
         if self._closing:
             return
         if self._poll_after_id is not None:
-            try:
-                self.root.after_cancel(self._poll_after_id)
-            except tk.TclError:
-                pass
+            self.root.after_cancel(self._poll_after_id)
         self._poll_after_id = self.root.after(max(0, delay_ms), self._poll_sessions)
 
     def _reschedule_poll(self) -> None:
@@ -784,8 +758,7 @@ class VolumeManagerApp:
         self._logged_scan_problem = problem
 
     def _row_values(self, row: ProcessRow) -> tuple[str, ...]:
-        temporary_target = self.temporary.get(target_key(row)) if row.active and row.process_id is not None else None
-        return row_values(row, row.row_id in self.checked_rows, temporary_target)
+        return row_values(row, row.row_id in self.checked_rows, self.temporary.get(target_key(row)))
 
     def _refresh_table(self) -> None:
         all_rows = build_process_rows(self.last_sessions, self.rules)
