@@ -21,9 +21,6 @@ class AudioSession:
 
     def __post_init__(self) -> None:
         self.executable = normalize_executable_name(self.executable)
-        self.session_id = str(self.session_id)
-        if self.process_signature:
-            self.process_signature = self.process_signature.casefold()
 
 
 @dataclass(frozen=True)

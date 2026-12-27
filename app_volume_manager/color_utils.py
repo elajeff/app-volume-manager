@@ -7,9 +7,7 @@ def normalize_hex_color(value: str) -> str:
     """Return a normalized #RRGGBB color or raise ValueError."""
     if not isinstance(value, str):
         raise ValueError("Enter a six-digit HEX color such as #1677FF.")
-    candidate = value.strip()
-    if candidate.startswith("#"):
-        candidate = candidate[1:]
+    candidate = value.strip().removeprefix("#")
     if len(candidate) != 6 or any(
         character not in "0123456789abcdefABCDEF" for character in candidate
     ):

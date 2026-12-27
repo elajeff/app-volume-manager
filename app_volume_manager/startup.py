@@ -127,10 +127,7 @@ def _remove_legacy() -> None:
 
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
-            try:
-                winreg.DeleteValue(key, APP_VALUE_NAME)
-            except FileNotFoundError:
-                pass
+            winreg.DeleteValue(key, APP_VALUE_NAME)
     except FileNotFoundError:
         pass
 

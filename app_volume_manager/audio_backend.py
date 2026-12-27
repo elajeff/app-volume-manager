@@ -79,11 +79,11 @@ class WindowsAudioBackend:
         command_line = None
         if process is not None:
             try:
-                executable = str(process.name() or "")
+                executable = process.name()
             except psutil.Error:
                 pass
             try:
-                executable_path = str(process.exe() or "")
+                executable_path = process.exe()
             except psutil.Error:
                 pass
             try:
@@ -179,7 +179,7 @@ class WindowsAudioBackend:
 
         # Query every active render endpoint so applications routed to headphones
         # or a communications device appear too, not just the default speaker.
-        for device in devices or []:
+        for device in devices:
             device_name = str(getattr(device, "FriendlyName", "Playback device") or "Playback device")
             endpoint_id = str(getattr(device, "id", "unknown-device"))
             try:
@@ -208,7 +208,7 @@ class WindowsAudioBackend:
                 with warnings.catch_warnings():
                     warnings.simplefilter("ignore", UserWarning)
                     fallback_sessions = AudioUtilities.GetAllSessions()
-                for index, session in enumerate(fallback_sessions or []):
+                for index, session in enumerate(fallback_sessions):
                     wrapped = self._wrap_session(
                         session, "default-output", "Default playback device", index
                     )
@@ -218,9 +218,7 @@ class WindowsAudioBackend:
                 device_errors.append(f"Default-output fallback failed: {exc}")
 
         live_pids = {session.process_id for session in collected}
-        for pid in list(self._identities):
-            if pid not in live_pids:
-                self._identities.pop(pid, None)
+        self._identities = {pid: identity for pid, identity in self._identities.items() if pid in live_pids}
 
         self.last_warnings = device_errors
         if not collected and device_errors:
