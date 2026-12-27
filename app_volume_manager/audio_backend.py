@@ -222,7 +222,7 @@ class WindowsAudioBackend:
             if pid not in live_pids:
                 self._identities.pop(pid, None)
 
-        self.last_warnings = device_errors[:3]
+        self.last_warnings = device_errors
         if not collected and device_errors:
             raise AudioBackendError("Could not read Windows audio sessions: " + " | ".join(device_errors[:3]))
         return collected
