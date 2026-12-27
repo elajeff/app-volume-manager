@@ -196,7 +196,7 @@ class SliderColorDialog:
         """Keep a high-contrast line at the currently selected hue."""
         canvas = self.hue_canvas
         canvas.delete("hue-marker")
-        y = round((hue % 1.0) * (self.palette_height - 1))
+        y = round(hue * (self.palette_height - 1))
         if y > 0:
             canvas.create_line(0, y - 1, self.hue_width, y - 1, fill="#101010", width=1, tags="hue-marker")
         canvas.create_line(0, y, self.hue_width, y, fill="#FFFFFF", width=2, tags="hue-marker")
