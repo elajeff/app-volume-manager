@@ -1,7 +1,5 @@
 """Event-driven notifications for newly created Windows playback sessions."""
 
-from __future__ import annotations
-
 import logging
 import threading
 from collections.abc import Callable
@@ -47,8 +45,6 @@ class AudioSessionMonitor:
             return self._ready and not self._last_error
 
     def start(self) -> None:
-        if self._thread is not None:
-            return
         self._thread = threading.Thread(
             target=self._run,
             name="audio-session-monitor",
@@ -113,12 +109,11 @@ class AudioSessionMonitor:
         self._signal_change(SESSIONS_CHANGED)
 
     def _unwatch_session(self, key) -> None:
-        registration = self._session_registrations.pop(key, None)
-        if registration is not None:
-            try:
-                registration[0].unregister_notification()
-            except Exception:
-                log.debug("Could not unregister session events", exc_info=True)
+        session, _callback = self._session_registrations.pop(key)
+        try:
+            session.unregister_notification()
+        except Exception:
+            log.debug("Could not unregister session events", exc_info=True)
 
     def _unregister_device(self, device_id: str) -> None:
         manager, callback = self._registrations.pop(device_id)
@@ -133,7 +128,6 @@ class AudioSessionMonitor:
     def _register_devices(self, active_devices: dict, callback_type, errors: list[str]) -> bool:
         """Register each active output once and drop removed ones; return whether the set changed."""
         changed = False
-        # Unregister endpoints that disappeared or were disabled.
         for device_id in list(self._registrations):
             if device_id not in active_devices:
                 self._unregister_device(device_id)
@@ -194,15 +188,13 @@ class AudioSessionMonitor:
             self._devices_changed.set()
 
     def _run(self) -> None:
-        comtypes = None
         com_initialized = False
         device_enumerator = device_callback = None
         devices_loaded = False
         active_devices: dict = {}
         try:
-            import comtypes as comtypes_module
+            import comtypes
 
-            comtypes = comtypes_module
             comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
             com_initialized = True
             from pycaw.callbacks import AudioSessionNotification, MMNotificationClient
@@ -271,7 +263,7 @@ class AudioSessionMonitor:
                     pass
             for device_id in list(self._registrations):
                 self._unregister_device(device_id)
-            if com_initialized and comtypes is not None:
+            if com_initialized:
                 try:
                     comtypes.CoUninitialize()
                 except Exception:

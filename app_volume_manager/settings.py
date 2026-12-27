@@ -38,11 +38,7 @@ def _write_json_atomically(path: Path, data: dict, label: str) -> None:
 
 
 def default_settings_path() -> Path:
-    local_app_data = os.environ.get("LOCALAPPDATA")
-    if local_app_data:
-        base = Path(local_app_data)
-    else:
-        base = Path.home() / "AppData" / "Local"
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     return base / "AppVolumeManager" / "settings.json"
 
 

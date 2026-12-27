@@ -35,17 +35,15 @@ def build_process_rows(
     rule_list = list(rules)
     app_rules, process_rules = split_rules(rule_list)
 
-    groups: dict[tuple[str, int | None, float | None, str], list[AudioSession]] = {}
+    groups: dict[tuple[str, int | None, float | None], list[AudioSession]] = {}
     for session in sessions:
         executable_key = session.executable.casefold()
-        process_id = session.process_id
-        fallback = "" if process_id is not None else session.session_id
-        key = (executable_key, process_id, session.process_started_at, fallback)
+        key = (executable_key, session.process_id, session.process_started_at)
         groups.setdefault(key, []).append(session)
 
     rows: list[ProcessRow] = []
     displayed_rules: set[str] = set()
-    for (executable_key, process_id, started, fallback), grouped in groups.items():
+    for (executable_key, process_id, started), grouped in groups.items():
         executable = grouped[0].executable
         signatures = {item.process_signature for item in grouped if item.process_signature}
         signature = next(iter(signatures)) if len(signatures) == 1 else None
@@ -64,7 +62,7 @@ def build_process_rows(
             for item in grouped
             if item.session_name or item.device_name
         })
-        identity = str(process_id) if process_id is not None else fallback
+        identity = str(process_id)
         if started is not None:
             identity = f"{identity}:{started}"
         rows.append(
@@ -155,10 +153,8 @@ def row_values(row: ProcessRow, checked: bool, temporary_target: int | None) -> 
         else:
             status = "Saved app rule"
         process_id = "—"
-        session_count = "0"
     else:
         process_id = str(row.process_id) if row.process_id is not None else "Unknown"
-        session_count = str(row.session_count)
         if temporary_target is not None:
             status = "Temporary process target"
         elif row.rule is None:
@@ -170,5 +166,5 @@ def row_values(row: ProcessRow, checked: bool, temporary_target: int | None) -> 
         else:
             status = "App rule"
     details = "; ".join(row.session_details) or "—"
-    return ("☑" if checked else "☐", row.executable, process_id, session_count, details,
+    return ("☑" if checked else "☐", row.executable, process_id, str(row.session_count), details,
             current_volume, target, status)

@@ -1,7 +1,5 @@
 """Create repeatable labels for common multi-process desktop applications."""
 
-from __future__ import annotations
-
 from collections.abc import Sequence
 from pathlib import PureWindowsPath
 
@@ -63,6 +61,4 @@ def identify_process_role(
         label = "Main process"
 
     executable_key = PureWindowsPath(executable).name.casefold()
-    if not executable_key:
-        return None, label
     return f"{executable_key}|{role_key}", label

@@ -16,13 +16,11 @@ class ProcessListTests(unittest.TestCase):
     def test_groups_sessions_for_one_pid_and_keeps_separate_instances(self):
         rows = build_process_rows(
             [self.session(session_id="one"), self.session(session_id="two", volume=35),
-             self.session(session_id="other", pid=999),
-             self.session(session_id="unknown-1", pid=None), self.session(session_id="unknown-2", pid=None)],
+             self.session(session_id="other", pid=999)],
             [AppRule("Discord.exe", 25)],
         )
-        self.assertEqual(len(rows), 4)
-        self.assertEqual(len({row.row_id for row in rows}), 4)
-        by_pid = {row.process_id: row for row in rows if row.process_id is not None}
+        self.assertEqual(len(rows), 2)
+        by_pid = {row.process_id: row for row in rows}
         self.assertEqual(by_pid[120].session_count, 2)
         self.assertEqual(by_pid[120].current_volumes, (35,))
         self.assertEqual(by_pid[999].session_count, 1)

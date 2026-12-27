@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import psutil
 
@@ -98,13 +98,7 @@ def plan_apply(
     # or a repeatable process profile, and switches a disabled rule back on.
     for row in saved_rows:
         old_rule = row.rule
-        updated[old_rule.key] = AppRule(
-            old_rule.executable,
-            target,
-            True,
-            process_signature=old_rule.process_signature,
-            process_role=old_rule.process_role,
-        )
+        updated[old_rule.key] = replace(old_rule, volume=target, enabled=True)
         persistent_count += 1
         if old_rule.is_process_specific:
             saved_signatures.add(old_rule.process_signature)
