@@ -186,6 +186,14 @@ class AudioBackendTests(unittest.TestCase):
             backend.get_sessions()
         self.assertIsNone(backend._devices)
 
+    def test_every_device_warning_is_kept(self):
+        class BrokenSession:
+            def QueryInterface(self, _interface):
+                raise OSError("session expired")
+        backend = WindowsAudioBackend()
+        self.sweep(backend, [_Session(), *(BrokenSession() for _ in range(5))])
+        self.assertEqual(len(backend.last_warnings), 5)
+
     def test_process_identity_is_read_once_per_process_start(self):
         session = _Session(pid=555, cmdline=["Discord.exe", "--type=renderer"])
         backend = WindowsAudioBackend()
