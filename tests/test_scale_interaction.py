@@ -26,6 +26,17 @@ class ScaleInteractionTests(unittest.TestCase):
             with self.subTest(element=element):
                 self.assertEqual(allow_scale_thumb_click(self.event_for(element)), "break")
 
+    def test_clicking_the_trough_with_any_button_keeps_the_volume(self):
+        app = open_window(self)
+        app.root.update()
+        app.volume_scale.state(["!disabled"])
+        x, y = app.volume_scale.winfo_width() - 5, app.volume_scale.winfo_height() // 2
+        for button in (1, 2, 3):
+            with self.subTest(button=button):
+                app.volume_scale.event_generate(f"<Button-{button}>", x=x, y=y)
+                app.volume_scale.event_generate(f"<ButtonRelease-{button}>", x=x, y=y)
+                self.assertEqual(app.target_volume_var.get(), 50)
+
     def test_volume_scale_is_disabled_until_a_process_is_checked(self):
         app = open_window(self, sessions=[
             AudioSession("Discord.exe", "session", lambda _value: None, process_id=4242, current_volume=35),

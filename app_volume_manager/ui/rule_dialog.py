@@ -9,7 +9,7 @@ from app_volume_manager.rules import AppRule
 from app_volume_manager.settings import SettingsError
 from app_volume_manager.ui import APP_NAME
 from app_volume_manager.ui.theme import scaled
-from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
+from app_volume_manager.ui.volume_scale import bind_thumb_only, percent
 
 
 def show_rule_dialog(
@@ -65,7 +65,7 @@ def show_rule_dialog(
         style="Volume.Horizontal.TScale",
     )
     scale.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(4, 8))
-    scale.bind("<Button-1>", allow_scale_thumb_click)
+    bind_thumb_only(scale)
     enabled_var = tk.BooleanVar(value=True)
     ttk.Checkbutton(frame, text="Apply this rule automatically", variable=enabled_var).grid(
         row=6, column=0, columnspan=2, sticky="w", pady=(2, 8)

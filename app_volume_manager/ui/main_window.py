@@ -39,7 +39,7 @@ from app_volume_manager.ui.theme import (
     scaled,
 )
 from app_volume_manager.ui.tray import start_tray_icon
-from app_volume_manager.ui.volume_scale import allow_scale_thumb_click, percent
+from app_volume_manager.ui.volume_scale import bind_thumb_only, percent
 from app_volume_manager.volume_service import VolumeRuleEngine
 
 log = logging.getLogger(__name__)
@@ -296,7 +296,7 @@ class VolumeManagerApp:
             style="Volume.Horizontal.TScale",
         )
         self.volume_scale.grid(row=0, column=1, sticky="ew", padx=(12, 0))
-        self.volume_scale.bind("<Button-1>", allow_scale_thumb_click)
+        bind_thumb_only(self.volume_scale)
         self.volume_scale.state(["disabled"])
         ttk.Button(
             volume_frame, text="Slider color…", command=self.edit_slider_thumb_color
