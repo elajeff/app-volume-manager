@@ -21,8 +21,6 @@ if not exist ".venv-build\Scripts\python.exe" (
     if errorlevel 1 goto :failed
 )
 
-".venv-build\Scripts\python.exe" -m pip install --upgrade pip
-if errorlevel 1 goto :failed
 ".venv-build\Scripts\python.exe" -m pip install -r requirements-dev.txt
 if errorlevel 1 goto :failed
 
